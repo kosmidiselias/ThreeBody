@@ -55,8 +55,8 @@ public static class Scenarios
         Suvakov("goggles", "Goggles", 0.08330007185042615, 0.1278892555201388, 10.46484952595475, 1.5),
 
         new("hierarchical", "Star, planet and moon",
-            "A hierarchical triple: a planet circles a star and a moon circles the planet. Well-separated scales make it orderly — shadows drift apart only slowly.",
-            Behaviour.Regular, 1.0, 2 * Math.PI, 2,
+            "A hierarchical triple: a Jupiter-mass planet on an ellipse as eccentric as Mercury's (e = 0.21), and a moon that starts with our Moon's eccentricity (e = 0.055). The star's pull then stretches the moon's ellipse (e up to 0.27) and slowly turns it. Well-separated scales keep it orderly: shadows drift apart only slowly. Tap the planet to follow it and zoom in on the moon.",
+            Behaviour.Regular, 1.0, 2 * Math.PI / Math.Sqrt(1.001001), 2,
             _ => Hierarchical()),
 
         new("random", "Random triple",
@@ -97,16 +97,30 @@ public static class Scenarios
         return Build([1, 1, 1], pos, vel);
     }
 
+    /// <summary>
+    /// A Jupiter-mass planet (10⁻³ of the star) on an orbit as eccentric as Mercury's (e = 0.2056), with a light moon
+    /// whose orbit has our Moon's eccentricity (e = 0.0549). Both start at their closest point (periapsis); the moon's
+    /// ellipse points a quarter turn away from the planet's. The star's tide then makes the moon's eccentricity swing
+    /// between 0.055 and 0.27 and its ellipse turn (checked bound and stable for 5000 time units, ~800 planet orbits).
+    /// The moon is at 0.29 of the planet's Hill radius (0.069 a), inside the stability limit for prograde moons,
+    /// 0.4895 (1 − 1.0305 e_planet − 0.2738 e_moon) ≈ 0.38 Hill radii (Domingos, Winter & Yokoyama 2006).
+    /// </summary>
     private static NBodySystem Hierarchical()
     {
         const double mStar = 1, mPlanet = 1e-3, mMoon = 1e-6;
-        const double moonDistance = 0.025; // well inside the planet's Hill sphere (≈ 0.069)
-        double vPlanet = Math.Sqrt(mStar + mPlanet);
-        double vMoon = Math.Sqrt((mPlanet + mMoon) / moonDistance);
-        var sys = Build([mStar, mPlanet, mMoon],
-            [(0, 0), (1, 0), (1 + moonDistance, 0)],
-            [(0, 0), (0, vPlanet), (0, vPlanet + vMoon)]);
-        return sys;
+        const double aPlanet = 1, ePlanet = 0.2056;
+        const double aMoon = 0.02, eMoon = 0.0549;
+        // Planet + moon barycentre at the planet's periapsis, moving at the Kepler periapsis speed v = √(μ(1+e)/r).
+        double muPlanet = mStar + mPlanet + mMoon, rPlanet = aPlanet * (1 - ePlanet);
+        double vPlanet = Math.Sqrt(muPlanet * (1 + ePlanet) / rPlanet);
+        // Moon relative to the planet: at its periapsis, a quarter turn round, prograde.
+        double muMoon = mPlanet + mMoon, rMoon = aMoon * (1 - eMoon);
+        double vMoon = Math.Sqrt(muMoon * (1 + eMoon) / rMoon);
+        (double X, double Y) rel = (0, rMoon), relV = (-vMoon, 0);
+        double fPlanet = mMoon / muMoon, fMoon = mPlanet / muMoon;
+        return Build([mStar, mPlanet, mMoon],
+            [(0, 0), (rPlanet - fPlanet * rel.X, -fPlanet * rel.Y), (rPlanet + fMoon * rel.X, fMoon * rel.Y)],
+            [(0, 0), (-fPlanet * relV.X, vPlanet - fPlanet * relV.Y), (fMoon * relV.X, vPlanet + fMoon * relV.Y)]);
     }
 
     private static NBodySystem Random(int seed)
