@@ -78,6 +78,8 @@ public sealed class SceneRenderer : IDisposable
         SKPoint Map(double x, double y) => camera.ToScreen(x, y, width, height, scale);
         SKPoint MapP((double X, double Y) p) => camera.ToScreen(p.X, p.Y, width, height, scale);
 
+        DrawLandmarks(canvas, exp.Primary.System, Map, scale, width, height, d);
+
         // Shadows first, faint, underneath the main system.
         int shadowTrail = Math.Min(opt.TrailPoints / 4, 600);
         foreach (var shadow in exp.Shadows)
@@ -89,6 +91,22 @@ public sealed class SceneRenderer : IDisposable
                 var head = MapP(sys.Position(i));
                 if (opt.ShowShadowTrails && shadowTrail > 1 && camera.FollowBody < 0)
                     DrawTrail(canvas, shadow.Trails[i], shadowTrail, c, 1.0f * d, 70, head, Map, chunks: 6);
+                if (sys.Anchor(i) is { } anchor)
+                {
+                    _stroke.StrokeWidth = 1.2f * d;
+                    _stroke.Color = c.WithAlpha(70);
+                    canvas.DrawLine(MapP(anchor), head, _stroke);
+                }
+                if (sys.Orientation(i) is double angle)
+                {
+                    // A spinning body's shadows: their long axes, fanning out as the orientations part.
+                    float l = OrientedLength * d;
+                    float ux = (float)Math.Cos(angle) * l, uy = -(float)Math.Sin(angle) * l;
+                    _stroke.StrokeWidth = 1.4f * d;
+                    _stroke.Color = c.WithAlpha(120);
+                    canvas.DrawLine(head.X - ux * 1.5f, head.Y - uy * 1.5f, head.X + ux * 1.5f, head.Y + uy * 1.5f, _stroke);
+                    continue;
+                }
                 _fill.Color = c.WithAlpha(150);
                 canvas.DrawCircle(head, Math.Max(1.6f, BodyRadius(sys, i) * 0.45f) * d, _fill);
             }
@@ -123,7 +141,20 @@ public sealed class SceneRenderer : IDisposable
         DrawOrbitGuides(canvas, exp, Map, width, height, d);
 
         for (int i = 0; i < primary.Count; i++)
-            DrawBody(canvas, heads[i], BodyRadius(primary, i) * d, Col(i), camera.FollowBody == i, d);
+        {
+            if (primary.Anchor(i) is not { } anchor) continue;
+            _stroke.StrokeWidth = 2.5f * d;
+            _stroke.Color = new SKColor(0xD8, 0xE2, 0xFF, 200);
+            canvas.DrawLine(MapP(anchor), heads[i], _stroke);
+        }
+
+        for (int i = 0; i < primary.Count; i++)
+        {
+            if (primary.Orientation(i) is double angle)
+                DrawOrientedBody(canvas, heads[i], angle, Col(i), camera.FollowBody == i, d);
+            else
+                DrawBody(canvas, heads[i], BodyRadius(primary, i) * d, Col(i), camera.FollowBody == i, d);
+        }
 
         DrawOffscreenArrows(canvas, width, height, heads, d);
 
@@ -214,6 +245,89 @@ public sealed class SceneRenderer : IDisposable
             y = Math.Clamp(y, 14 * d, height - 4 * d);
             _text.Color = new SKColor(0xC8, 0xD0, 0xE8, 210);
             canvas.DrawText(text, x, y, align, _font, _text);
+        }
+    }
+
+    /// <summary>Half the drawn length of an elongated body (Hyperion), in device-independent units: hugely enlarged.</summary>
+    private const float OrientedLength = 20;
+
+    /// <summary>Hyperion's 361.8 × 258.0 km outline (Thomas et al.), as an ellipse turned to its long-axis angle.</summary>
+    private void DrawOrientedBody(SKCanvas canvas, SKPoint p, double angle, SKColor color, bool followed, float d)
+    {
+        float a = OrientedLength * d, b = a * (258.0f / 361.8f);
+        using (var glow = SKShader.CreateRadialGradient(p, a * 2.6f,
+                   [color.WithAlpha(90), color.WithAlpha(25), color.WithAlpha(0)], [0, 0.4f, 1], SKShaderTileMode.Clamp))
+        {
+            _glow.Shader = glow;
+            canvas.DrawCircle(p, a * 2.6f, _glow);
+            _glow.Shader = null;
+        }
+        canvas.Save();
+        canvas.Translate(p.X, p.Y);
+        canvas.RotateDegrees((float)(-angle * 180 / Math.PI)); // world angles turn anticlockwise; screen y points down
+        var rect = new SKRect(-a, -b, a, b);
+        using (var shade = SKShader.CreateRadialGradient(new SKPoint(-a * 0.3f, -b * 0.3f), a * 1.2f,
+                   [SKColors.White.WithAlpha(230), color, color.WithAlpha(200)], [0, 0.45f, 1], SKShaderTileMode.Clamp))
+        {
+            _fill.Shader = shade;
+            canvas.DrawOval(rect, _fill);
+            _fill.Shader = null;
+        }
+        // A few craters, so the turning is easy to see.
+        _fill.Color = new SKColor(0x40, 0x30, 0x20, 90);
+        canvas.DrawCircle(a * 0.45f, -b * 0.15f, b * 0.28f, _fill);
+        canvas.DrawCircle(-a * 0.35f, b * 0.3f, b * 0.22f, _fill);
+        canvas.DrawCircle(-a * 0.05f, -b * 0.45f, b * 0.15f, _fill);
+        canvas.Restore();
+        if (followed)
+        {
+            _stroke.StrokeWidth = 1.5f * d;
+            _stroke.Color = SKColors.White.WithAlpha(160);
+            canvas.DrawCircle(p, a + 6 * d, _stroke);
+        }
+    }
+
+    /// <summary>
+    /// Fixed reference points: real-size discs (Earth, the Moon, Saturn), at least a few pixels across, and small
+    /// labelled marks for points without size (the Lagrange points).
+    /// </summary>
+    private void DrawLandmarks(SKCanvas canvas, DynamicalSystem sys, Func<double, double, SKPoint> map, float scale, int width, int height, float d)
+    {
+        var marks = sys.Landmarks;
+        if (marks.Count == 0) return;
+        _font.Size = 11 * d;
+        foreach (var m in marks)
+        {
+            var p = map(m.X, m.Y);
+            if (p.X < -50 * d || p.Y < -50 * d || p.X > width + 50 * d || p.Y > height + 50 * d) continue;
+            var c = new SKColor((byte)(m.Color >> 16), (byte)(m.Color >> 8), (byte)m.Color);
+            float r;
+            if (m.Radius > 0)
+            {
+                r = Math.Max((float)(m.Radius * scale), 2.5f * d);
+                DrawBody(canvas, p, r, c, false, d);
+            }
+            else
+            {
+                r = 2.5f * d;
+                _stroke.StrokeWidth = 1.2f * d;
+                _stroke.Color = c.WithAlpha(170);
+                canvas.DrawLine(p.X - r, p.Y, p.X + r, p.Y, _stroke);
+                canvas.DrawLine(p.X, p.Y - r, p.X, p.Y + r, _stroke);
+            }
+            if (!m.Labelled) continue;
+            if (m.Radius > 0)
+            {
+                // Bodies: labelled above right.
+                _text.Color = new SKColor(0xC8, 0xD0, 0xE8, 210);
+                canvas.DrawText(m.Name, p.X + r + 4 * d, p.Y - r - 3 * d, SKTextAlign.Left, _font, _text);
+            }
+            else
+            {
+                // Points: labelled underneath, so they keep clear of the bodies' labels.
+                _text.Color = new SKColor(0xC8, 0xD0, 0xE8, 150);
+                canvas.DrawText(m.Name, p.X, p.Y + r + 12 * d, SKTextAlign.Center, _font, _text);
+            }
         }
     }
 

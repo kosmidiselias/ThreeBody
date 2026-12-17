@@ -18,7 +18,7 @@ public class PhysicsTests(ITestOutputHelper output)
     [Fact]
     public void Every_scenario_starts_at_rest_in_the_centre_of_mass_frame()
     {
-        foreach (var s in Scenarios.Gravitational)
+        foreach (var s in Scenarios.Bodies)
         {
             var sys = s.CreateBodies(7);
             var (cx, cy, cz) = sys.CenterOfMass();

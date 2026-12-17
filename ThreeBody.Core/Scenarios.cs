@@ -26,12 +26,15 @@ public sealed record Scenario(
     /// <summary>Builds the initial system. <paramref name="seed"/> only matters for random scenarios.</summary>
     public DynamicalSystem Create(int seed = 0) => Factory(seed);
 
-    /// <summary>The initial system of a gravitational scenario (every one but the Lorenz comparison).</summary>
+    /// <summary>The initial system of a scenario of stars or planets (an <see cref="NBodySystem"/>).</summary>
     public NBodySystem CreateBodies(int seed = 0) =>
         Create(seed) as NBodySystem ?? throw new InvalidOperationException($"{Id} is not a system of bodies.");
 
-    /// <summary>Bodies under gravity, as opposed to the Lorenz system shown for comparison.</summary>
-    public bool IsGravitational => Behaviour != Behaviour.Attractor;
+    /// <summary>Gravity at work (stars, planets, a spacecraft, Hyperion), as opposed to the pendulum and Lorenz comparisons.</summary>
+    public bool IsGravitational => Behaviour != Behaviour.Attractor && Id != "pendulum";
+
+    /// <summary>Freely moving bodies under their mutual gravity, integrated as an <see cref="NBodySystem"/>.</summary>
+    public bool IsBodies => Create(1) is NBodySystem;
 
     public bool IsRandom => Id == "random";
 
@@ -94,10 +97,37 @@ public static class Scenarios
             ],
         },
 
+        new("spacecraft", "Spacecraft, Earth and Moon",
+            "A spacecraft coasting between Earth and the Moon, seen in the frame that turns with them: Arenstorf's 1963 periodic orbit, the kind of free-return path studied for Apollo, recomputed for today's measured Earth/Moon mass ratio (JPL DE441). It loops round the far side of Earth, swings past the Moon 630 km above its surface and repeats every 74.1 days. The pass near the Moon makes it so sensitive that starting a few metres off eventually sends the craft somewhere else entirely. Earth, Moon and the five Lagrange points are drawn to scale.",
+            Behaviour.Unstable, 1.0, SpacecraftPeriod, 0,
+            _ => new RestrictedThreeBody(EarthMoonMu, EarthMoonDistanceKm, ArenstorfX, 0, 0, SpacecraftVy))
+        {
+            Units = new PhysicalUnits(EarthMoonDistanceKm, EarthMoonTimeUnitDays),
+            Colors = [0x69F0AE],
+        },
+
+        new("hyperion", "Hyperion's tumble",
+            "Saturn's moon Hyperion, a 360 km sponge-like potato, cannot settle into a steady spin: on its elliptical orbit Saturn's tide pulls on its long axis harder near Saturn than far away, and the spin becomes chaotic (Wisdom, Peale & Mignard 1984; confirmed by Voyager and Cassini). This is their model with Hyperion's real orbit (e = 0.123) and Cassini-based moments of inertia, starting the way tides leave most moons: the long axis facing Saturn and turning once per orbit. The moon is drawn hugely enlarged; the shadows show its orientation.",
+            Behaviour.Chaotic, 3.0, null, 0,
+            _ => new HyperionSpin(HyperionEccentricity, HyperionOmega0Squared, theta: 0, spin: 1))
+        {
+            Units = new PhysicalUnits(HyperionSemiMajorAxisKm, HyperionPeriodDays / (2 * Math.PI)),
+            Colors = [0xD9B38C],
+        },
+
         new("random", "Random triple",
             "Three random stars, bound together with no net momentum. Almost every such system is chaotic: watch the shadows peel away. Restart for a new one.",
             Behaviour.Chaotic, 1.0, null, 0,
             Random),
+
+        new("pendulum", "Double pendulum",
+            "Not astronomy, for comparison: a pendulum hanging from a pendulum, two 1 kg bobs on 1 m rods under standard gravity, released from rest with both arms horizontal. It follows Newton's laws as exactly as the planets do, conserves its energy, and runs in real time, yet within seconds its shadows swing differently: the textbook example of chaos you can build on a desk.",
+            Behaviour.Chaotic, 1.0, null, 1,
+            _ => new DoublePendulum(Math.PI / 2, Math.PI / 2))
+        {
+            Units = new PhysicalUnits(0.001, 1.0 / 86400),
+            Colors = [0x4DD9FF, 0xFF6B6B],
+        },
 
         new("lorenz", "Lorenz attractor",
             "For comparison, a different kind of chaos, and not gravity: Lorenz's 1963 model of convection in a fluid heated from below (σ = 10, ρ = 28, β = 8/3), starting where Lorenz did, at (0, 1, 0), and seen side-on (x across, z up). The dot is the state of the whole fluid, not a star. Its shadows separate as fast as in a chaotic triple (λ ≈ 0.91), but the system loses volume in phase space, so every path is pulled onto the same butterfly-shaped attractor: the shadows end up scattered over the wings, never flung away, and there is no energy to conserve.",
@@ -108,8 +138,37 @@ public static class Scenarios
         },
     ];
 
-    /// <summary>The systems of bodies under gravity: everything except the Lorenz comparison.</summary>
+    // ── Spacecraft between Earth and the Moon (circular restricted three-body problem)
+    /// <summary>The Moon's semi-major axis (mean Earth–Moon distance), km (Simon et al. 1994).</summary>
+    public const double EarthMoonDistanceKm = 384399;
+    /// <summary>m_Moon / (m_Earth + m_Moon) from the JPL DE441 GM values (Park et al. 2021).</summary>
+    public static double EarthMoonMu => SolarSystem.GmMoon / (SolarSystem.GmEarth + SolarSystem.GmMoon);
+    /// <summary>The unit of time 1/n, n = √(G(M + m)/a³), in days: the sidereal month of the model divided by 2π.</summary>
+    // Computed properties, not static fields: All (above) is built first and reads them.
+    public static double EarthMoonTimeUnitDays =>
+        Math.Sqrt(Math.Pow(EarthMoonDistanceKm, 3) / (SolarSystem.GmEarth + SolarSystem.GmMoon)) / 86400;
+    /// <summary>Arenstorf's published orbit (as in Hairer, Nørsett &amp; Wanner 1993, for μ = 0.012277471).</summary>
+    public const double ArenstorfMu = 0.012277471, ArenstorfX = 0.994, ArenstorfVy = -2.00158510637908252240537862224,
+        ArenstorfPeriod = 17.0652165601579625588917206249;
+    /// <summary>
+    /// The same orbit for today's μ. Arenstorf's x₀ is kept; v₀ and T were re-solved by Newton's method using the
+    /// orbit's mirror symmetry (y = 0 and ẋ = 0 again at T/2), stepping μ from Arenstorf's value to today's in 200
+    /// steps (adaptive RK, rtol 1e-14). The same procedure reproduces Arenstorf's own v₀ and T to 3e-14. The orbit
+    /// closes to 8e-10 after a full period, as Arenstorf's does with its own μ.
+    /// </summary>
+    public const double SpacecraftVy = -2.0117041225305705, SpacecraftPeriod = 17.066292489090365;
+
+    // ── Hyperion (JPL mean orbital elements; moments of inertia from the Cassini shape, Harbison et al. 2011)
+    public const double HyperionSemiMajorAxisKm = 1481009, HyperionEccentricity = 0.1230061, HyperionPeriodDays = 21.276609;
+    public const double HyperionA = 0.314, HyperionB = 0.474, HyperionC = 0.542;
+    /// <summary>ω₀² = 3(B − A)/C.</summary>
+    public const double HyperionOmega0Squared = 3 * (HyperionB - HyperionA) / HyperionC;
+
+    /// <summary>The systems under gravity: everything except the pendulum and Lorenz comparisons.</summary>
     public static IEnumerable<Scenario> Gravitational => All.Where(s => s.IsGravitational);
+
+    /// <summary>The systems of freely moving stars and planets (N-body), whose state is all positions and velocities.</summary>
+    public static IEnumerable<Scenario> Bodies => All.Where(s => s.IsBodies);
 
     public static Scenario Get(string id) =>
         All.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase)) ?? All[0];

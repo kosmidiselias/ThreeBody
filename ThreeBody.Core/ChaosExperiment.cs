@@ -34,7 +34,7 @@ public sealed class ChaosExperiment
         Settings = initial is NBodySystem ? settings : settings with { Integrator = IntegratorKind.DormandPrince };
 
         InitialExtent = Math.Max(initial.Extent(), 1e-6);
-        Threshold = 0.1 * InitialExtent;
+        Threshold = 0.1 * initial.PredictionScale;
         InitialEnergy = initial.Energy();
         InitialAngularMomentum = initial.AngularMomentum();
         double spacing = InitialExtent * 0.002;
@@ -47,8 +47,7 @@ public sealed class ChaosExperiment
             // Fan the perturbations out evenly in direction, all with the same size ε.
             double a = 2 * Math.PI * k / settings.Shadows + 0.3;
             var copy = initial.Clone();
-            copy.State[DynamicalSystem.Dim * body] += settings.Epsilon * Math.Cos(a);
-            copy.State[DynamicalSystem.Dim * body + 1] += settings.Epsilon * Math.Sin(a);
+            copy.Perturb(body, settings.Epsilon * Math.Cos(a), settings.Epsilon * Math.Sin(a));
             Shadows.Add(new Simulation(copy, NewIntegrator(), settings.ShadowTrailCapacity, spacing * 2));
         }
 
@@ -67,7 +66,7 @@ public sealed class ChaosExperiment
     public double InitialEnergy { get; }
     public double InitialAngularMomentum { get; }
 
-    /// <summary>Separation at which the prediction is considered lost: 10 % of the system's initial size.</summary>
+    /// <summary>Separation at which the prediction is considered lost: 10 % of the system's initial size (its <see cref="DynamicalSystem.PredictionScale"/>).</summary>
     public double Threshold { get; }
 
     /// <summary>Geometric mean of the shadows' RMS distance from the main system.</summary>
@@ -121,7 +120,7 @@ public sealed class ChaosExperiment
         foreach (var s in Shadows)
         {
             if (Math.Abs(s.Time - t) > 1e-9) continue; // shadow still catching up
-            double d = DynamicalSystem.PositionSeparation(Primary.System, s.System);
+            double d = Primary.System.DistanceTo(s.System);
             logSum += Math.Log10(Math.Max(d, 1e-300));
             n++;
         }
@@ -158,7 +157,7 @@ public sealed class LyapunovEstimator
     public LyapunovEstimator(DynamicalSystem reference, IIntegrator integrator, int perturbedBody)
     {
         _twin = reference.Clone();
-        _twin.State[DynamicalSystem.Dim * perturbedBody] += D0;
+        _twin.Perturb(perturbedBody, D0, 0);
         _integrator = integrator;
     }
 

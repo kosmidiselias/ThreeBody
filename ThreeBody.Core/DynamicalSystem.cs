@@ -1,8 +1,14 @@
 namespace ThreeBody.Core;
 
+/// <summary>A fixed thing drawn for reference, such as Earth in the rotating frame or a pendulum's pivot.</summary>
+/// <param name="Radius">Its real radius in world units (drawn at least a few pixels wide).</param>
+public sealed record Landmark(string Name, double X, double Y, double Radius, uint Color, bool Labelled = true);
+
 /// <summary>
 /// Anything the chaos experiment can run: a state vector y that evolves by dy/dt = f(y).
-/// The state starts with the 3D positions of the points that are drawn: point i is at State[3i … 3i+2].
+/// By default the state starts with the 3D positions of the points that are drawn (point i at State[3i … 3i+2]);
+/// a system whose state holds angles instead (a pendulum, a spinning moon) overrides how points are placed,
+/// nudged and compared.
 /// </summary>
 public abstract class DynamicalSystem(double[] state)
 {
@@ -23,7 +29,41 @@ public abstract class DynamicalSystem(double[] state)
     /// <summary>Point <paramref name="i"/> projected on the plane the app draws (for bodies: the x–y plane, a top-down view).</summary>
     public virtual (double X, double Y) Position(int i) => (State[Dim * i], State[Dim * i + 1]);
 
-    public (double X, double Y, double Z) Position3(int i) => (State[Dim * i], State[Dim * i + 1], State[Dim * i + 2]);
+    public virtual (double X, double Y, double Z) Position3(int i) => (State[Dim * i], State[Dim * i + 1], State[Dim * i + 2]);
+
+    /// <summary>
+    /// Moves point <paramref name="point"/> by (dx, dy) in state space: how a shadow is started a hair's breadth away.
+    /// By default its x and y coordinates; a system of angles nudges its angle and angular speed.
+    /// </summary>
+    public virtual void Perturb(int point, double dx, double dy)
+    {
+        State[Dim * point] += dx;
+        State[Dim * point + 1] += dy;
+    }
+
+    /// <summary>How far apart two copies of this system are, as the shadows' separation: by default the RMS distance between corresponding points.</summary>
+    public virtual double DistanceTo(DynamicalSystem other) => PositionSeparation(this, other);
+
+    /// <summary>True when <see cref="DistanceTo"/> is an angle (radians) rather than a length.</summary>
+    public virtual bool SeparationIsAngle => false;
+
+    /// <summary>The size against which "prediction lost" is judged (10 % of it). By default <see cref="Extent"/>.</summary>
+    public virtual double PredictionScale => Extent();
+
+    /// <summary>Fixed reference points to draw (Earth and Moon, Lagrange points, Saturn, a pivot).</summary>
+    public virtual IReadOnlyList<Landmark> Landmarks => [];
+
+    /// <summary>The point that point <paramref name="i"/> hangs from (a pendulum rod is drawn between them), or null.</summary>
+    public virtual (double X, double Y)? Anchor(int i) => null;
+
+    /// <summary>The angle of point <paramref name="i"/>'s long axis if it is drawn as an elongated body (Hyperion), or null.</summary>
+    public virtual double? Orientation(int i) => null;
+
+    /// <summary>What the conserved <see cref="Energy"/> is called on screen ("Energy", "Jacobi constant").</summary>
+    public virtual string EnergyName => "Energy";
+
+    /// <summary>Shown instead of the energy drift when nothing is conserved and phase-space volume is kept.</summary>
+    public virtual string NoEnergyNote => "No conserved energy";
 
     /// <summary>The system's size. It sets the automatic framing and the 10 % "prediction lost" threshold.</summary>
     public abstract double Extent();

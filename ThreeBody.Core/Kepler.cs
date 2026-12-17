@@ -21,6 +21,27 @@ public sealed record OrbitGuide(string Name, int[] Central, int[] Orbiter, strin
 
 public static class Kepler
 {
+    /// <summary>
+    /// Position on a Kepler ellipse (semi-major axis 1) at mean anomaly <paramref name="meanAnomaly"/>: solves Kepler's
+    /// equation M = E − e sin E by Newton's method to machine precision, then r = 1 − e cos E and the true anomaly
+    /// f = 2 atan(√((1 + e)/(1 − e)) tan(E/2)).
+    /// </summary>
+    public static (double R, double TrueAnomaly) Solve(double meanAnomaly, double e)
+    {
+        double m = Math.IEEERemainder(meanAnomaly, 2 * Math.PI);
+        double ecc = m + e * Math.Sin(m);
+        for (int k = 0; k < 20; k++)
+        {
+            double step = (ecc - e * Math.Sin(ecc) - m) / (1 - e * Math.Cos(ecc));
+            ecc -= step;
+            if (Math.Abs(step) < 1e-15) break;
+        }
+        double f = 2 * Math.Atan2(Math.Sqrt(1 + e) * Math.Sin(ecc / 2), Math.Sqrt(1 - e) * Math.Cos(ecc / 2));
+        // Keep f on the same turn as M, so θ − f stays continuous.
+        f += meanAnomaly - m;
+        return (1 - e * Math.Cos(ecc), f);
+    }
+
     public static KeplerOrbit Osculating(NBodySystem sys, int[] central, int[] orbiter)
     {
         var (mc, rc, vc) = Barycentre(sys, central);

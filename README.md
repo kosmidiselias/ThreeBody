@@ -1,7 +1,7 @@
 # Chaos
 
 A cross-platform app (.NET MAUI: iOS, Android, macOS via Mac Catalyst, Windows, plus a native Apple TV app) that
-simulates the gravitational three-body problem and makes its chaos visible. By kosmilab.
+simulates chaos, starting with the gravitational three-body problem, and makes it visible. By kosmilab.
 
 ![Lagrange triangle breaking up: the faint shadows have scattered and the chart shows exponential growth](docs/lagrange.png)
 
@@ -14,6 +14,8 @@ away. They are drawn as faint dots and trails.
 * In a **chaotic** one (Pythagorean problem, random triples) or an **unstable periodic orbit** (Lagrange triangle,
   Šuvakov–Dmitrašinović butterflies and moths) the gap grows exponentially, ×e every Lyapunov time, until the
   shadows fly off on their own paths.
+* The **spacecraft** between Earth and the Moon and **Hyperion's tumble** are chaos in the real Solar System; the
+  **double pendulum** is the same physics on a desk.
 * The **Lorenz attractor** is there for comparison: chaos that is not gravity. Its shadows separate just as fast, but
   they stay on the attractor's two wings (see below).
 
@@ -30,14 +32,18 @@ Predictability horizons measured from a 10⁻⁸ start (see `ThreeBody.Tests`):
 | Lagrange triangle (elliptic, e = 0.5) | unstable | t ≈ 27 |
 | Pythagorean (3-4-5) | chaotic, the mass-3 star escapes at t ≈ 65 | t ≈ 62 |
 | Butterfly I | unstable periodic | t ≈ 181 |
+| Spacecraft, Earth and Moon (Arenstorf orbit) | unstable periodic | 150 days (2 orbits) |
+| Hyperion's tumble | chaotic spin | 570 days (Lyapunov time ≈ 30 days) |
+| Double pendulum | chaotic | 24 s |
 | Lorenz attractor (comparison) | chaotic, dissipative | t ≈ 35 |
 | Figure-eight, Sun–Earth–Moon | regular | still predictable |
 
 ## Scenarios
 
 Figure-eight (Chenciner–Montgomery), Lagrange triangle (on elliptic orbits; no system moves on circles), Pythagorean problem (Burrau), the Šuvakov–Dmitrašinović orbits
-Butterfly I, Moth I, Yin-yang Ia, Dragonfly and Goggles, the real Sun, Earth and Moon, random bound
-triples (Restart gives a new one), and, for comparison, the Lorenz attractor.
+Butterfly I, Moth I, Yin-yang Ia, Dragonfly and Goggles, the real Sun, Earth and Moon, a spacecraft between Earth and
+the Moon, Hyperion's chaotic spin, random bound triples (Restart gives a new one), and, for comparison, a double
+pendulum and the Lorenz attractor.
 
 Everything on screen is the real Newtonian solution (in 3D; the view looks down on the orbital plane), not an
 animation, and no value is rounded or invented:
@@ -53,6 +59,18 @@ animation, and no value is rounded or invented:
   changing the published numbers only within their rounding; they now close to 10⁻¹⁰ or better (see `Scenarios.cs`
   and the tests).
 * Lagrange's triangle and Burrau's Pythagorean problem have exact starting values.
+* The **spacecraft** solves the circular restricted three-body problem in the frame turning with Earth and the Moon
+  (`RestrictedThreeBody.cs`), with μ = GM_Moon/(GM_Earth + GM_Moon) from DE441 and the Moon's mean distance 384,399 km.
+  It flies Arenstorf's periodic orbit (1963; the 30-digit values of Hairer, Nørsett & Wanner), re-solved for today's μ
+  by Newton's method using the orbit's mirror symmetry while stepping μ over from Arenstorf's value; the same procedure
+  reproduces his numbers to 3·10⁻¹⁴, and the new orbit closes to 8·10⁻¹⁰ (period 74.11 days). Jacobi's constant is
+  the conserved quantity, Earth, the Moon and L1–L5 are drawn to scale.
+* **Hyperion** uses the planar spin–orbit model of Wisdom, Peale & Mignard (1984), θ̈ = −(ω₀²/2r³) sin 2(θ − f), with
+  JPL's mean orbit (a = 1,481,009 km, e = 0.1230061, 21.2766 days), Kepler's equation solved at every step, and
+  ω₀² = 3(B − A)/C from the Cassini-based moments of inertia of Harbison, Thomas & Nicholson (2011). The app measures
+  chaos for starting spins of about 0.7–2.5 turns per orbit and a Lyapunov time of about 30 days.
+* The **double pendulum** (`DoublePendulum.cs`): 1 kg bobs, 1 m rods, standard gravity 9.80665 m/s², released with
+  both arms horizontal, in real time. Tests check the small-swing normal modes, ω² = (g/l)(2 ∓ √2), and energy.
 * The **Lorenz system** uses Lorenz's own equations, parameters (σ = 10, ρ = 28, β = 8/3) and starting point (0, 1, 0)
   from his 1963 paper (see below).
 * Even the intro's stars move along the integrated figure-eight in true time; only the camera zoom and the fades are

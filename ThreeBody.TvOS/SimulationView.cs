@@ -170,7 +170,7 @@ public sealed class SimulationView : SKCanvasView
             : $"Lyapunov exponent λ ≈ {Readout.Rate(s, lambda, "0.000")}" +
               (double.IsInfinity(exp.Lyapunov.LyapunovTime) ? "" : $"   (errors ×e every {Readout.Time(s, exp.Lyapunov.LyapunovTime)})"),
             _body, Text, 42);
-        Line($"{exp.Shadows.Count} shadows, now {Readout.Length(s, exp.Separation)} apart (started {Readout.Length(s, exp.Settings.Epsilon)})", _body, Text, 42);
+        Line($"{exp.Shadows.Count} shadows, now {Readout.Separation(s, exp.Primary.System, exp.Separation)} apart (started {Readout.Separation(s, exp.Primary.System, exp.Settings.Epsilon)})", _body, Text, 42);
         if (exp.DivergenceTime is double td) Line($"Prediction lost at t = {Readout.Time(s, td)}", _bold, Coral, 44);
         else Line("Still predictable", _bold, Green, 44);
 

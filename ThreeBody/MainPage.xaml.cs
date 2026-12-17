@@ -184,7 +184,7 @@ public partial class MainPage : ContentPage
         }
         else
         {
-            SeparationLabel.Text = $"{exp.Shadows.Count} shadows, now {Readout.Length(sc, exp.Separation)} apart (started {Readout.Length(sc, exp.Settings.Epsilon)})";
+            SeparationLabel.Text = $"{exp.Shadows.Count} shadows, now {Readout.Separation(sc, exp.Primary.System, exp.Separation)} apart (started {Readout.Separation(sc, exp.Primary.System, exp.Settings.Epsilon)})";
             if (exp.DivergenceTime is double td)
             {
                 PredictionLabel.Text = $"Prediction lost at t = {Readout.Time(sc, td)}";
@@ -198,9 +198,12 @@ public partial class MainPage : ContentPage
         }
         string method = exp.Settings.Integrator == IntegratorKind.DormandPrince ? "adaptive RK" : "symplectic";
         // A dissipative system has no energy to check; show how fast it squeezes phase space instead.
-        EnergyLabel.Text = exp.Primary.System.ConservesEnergy
-            ? $"Energy drift {Readout.Number(exp.RelativeEnergyError)}  ·  {method}"
-            : $"No energy to conserve: phase-space volume shrinks ×e every {Readout.Number(-1 / exp.Primary.System.VolumeGrowthRate)}  ·  {method}";
+        var system = exp.Primary.System;
+        EnergyLabel.Text = system.ConservesEnergy
+            ? $"{system.EnergyName} drift {Readout.Number(exp.RelativeEnergyError)}  ·  {method}"
+            : system.VolumeGrowthRate < 0
+                ? $"No energy to conserve: phase-space volume shrinks ×e every {Readout.Time(sc, -1 / system.VolumeGrowthRate)}  ·  {method}"
+                : $"{system.NoEnergyNote}  ·  {method}";
     }
 
 
@@ -319,7 +322,7 @@ public partial class MainPage : ContentPage
     private async void OnPickScenario(object? sender, EventArgs e)
     {
         var names = Scenarios.All.Select(s => s.Name).ToArray();
-        var choice = await DisplayActionSheetAsync("Choose a three-body system", "Cancel", null, names);
+        var choice = await DisplayActionSheetAsync("Choose a system", "Cancel", null, names);
         var picked = Scenarios.All.FirstOrDefault(s => s.Name == choice);
         if (picked is null) return;
         _settings.ScenarioId = picked.Id;

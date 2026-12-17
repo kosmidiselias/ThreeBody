@@ -21,7 +21,13 @@ public static class ScenarioMath
 
     public static IReadOnlyList<MathBlock> For(Scenario s, int seed)
     {
-        if (s.Create(seed) is LorenzSystem lorenz) return Lorenz(lorenz);
+        switch (s.Create(seed))
+        {
+            case LorenzSystem lorenz: return Lorenz(lorenz);
+            case RestrictedThreeBody craft: return Spacecraft(s, craft);
+            case HyperionSpin hyperion: return Hyperion(s, hyperion);
+            case DoublePendulum pendulum: return Pendulum(s, pendulum);
+        }
         var sys = s.CreateBodies(seed);
         var b = new List<MathBlock>();
 
@@ -176,6 +182,285 @@ public static class ScenarioMath
                 ("σ, ρ, β", $"{R(sg)}, {R(rho)}, 8/3"),
             ]),
         };
+        return b;
+    }
+
+    /// <summary>The shadows, Benettin's λ and the forecast horizon, worded for systems other than free stars.</summary>
+    private static IEnumerable<MathBlock> Chaos(string nudge, string threshold) =>
+    [
+        new MathHeading("Measuring chaos"),
+        new MathText(
+            "Shadows start with " + nudge + " changed by ε = 10⁻⁸. Their separation δ(t) grows like δ ≈ ε e^{λt} when the " +
+            "motion is chaotic, where λ is the largest Lyapunov exponent. The app estimates λ with Benettin's method (1980): " +
+            "a twin starts d₀ = 10⁻⁸ away in the whole state, and after each frame its distance d is measured and scaled " +
+            "back to d₀:"),
+        new MathFormula("λ ≈ (1/t) Σ ln(dₖ / d₀)"),
+        new MathText("Prediction is lost when δ reaches Δ, " + threshold + ", after about"),
+        new MathFormula("t ≈ (1/λ) ln(Δ / ε)"),
+    ];
+
+    private static IReadOnlyList<MathBlock> Spacecraft(Scenario s, RestrictedThreeBody sys)
+    {
+        double mu = sys.Mu, a = sys.DistanceKm, tu = Scenarios.EarthMoonTimeUnitDays;
+        double vUnit = a / (tu * 86400); // km/s
+        var lp = sys.LagrangePoints;
+        double c = sys.JacobiConstant();
+        double CAt(int i) => 2 * sys.Omega(lp[i].X, lp[i].Y);
+        string Km(double units) => $"{units * a:#,0} km";
+        var b = new List<MathBlock>
+        {
+            new MathHeading("The restricted three-body problem"),
+            new MathText(
+                "A spacecraft is far too light to pull Earth or the Moon, so they circle their common centre of mass as a " +
+                "two-body pair and only the craft has to be solved for (Euler 1767; Poincaré called it the restricted " +
+                "problem). In the frame that turns with Earth and the Moon both stand still: Earth at (−μ, 0), the Moon at " +
+                "(1 − μ, 0), with the Earth–Moon distance as the unit of length and 1/n as the unit of time (n is their " +
+                "angular speed). The craft then obeys"),
+            new MathFormula("ẍ − 2ẏ = ∂Ω/∂x,     ÿ + 2ẋ = ∂Ω/∂y"),
+            new MathFormula("Ω = (x² + y²)/2 + (1 − μ)/r₁ + μ/r₂"),
+            new MathText(
+                "r₁ and r₂ are the distances to Earth and the Moon. The 2ẏ and 2ẋ terms are the Coriolis force and the " +
+                "x² + y² in Ω the centrifugal force, both caused by watching from a turning frame."),
+
+            new MathHeading("Real numbers"),
+            new MathText(
+                "μ is the Moon's share of the mass, from the gravitational parameters of JPL's ephemeris DE441 (Park et al. " +
+                "2021). The unit of time follows from Kepler's third law, n² a³ = G(M + m), with the Moon's mean distance a:"),
+            new MathFormula("μ = GM_Moon / (GM_Earth + GM_Moon)"),
+            new MathValues(
+            [
+                ("GM Earth, GM Moon", $"{R(SolarSystem.GmEarth)}, {R(SolarSystem.GmMoon)} km³/s²"),
+                ("μ", R(mu)),
+                ("a (unit of length)", $"{a:#,0} km"),
+                ("1/n (unit of time)", $"{F(tu)} days"),
+                ("Unit of speed", $"{F(vUnit)} km/s"),
+                ("Month of the model 2π/n", $"{F(2 * Math.PI * tu)} days"),
+            ]),
+            new MathText(
+                "The real sidereal month is 27.3217 days: the Sun's pull stretches it, one of the things this model leaves out."),
+
+            new MathHeading("Jacobi's constant and the Lagrange points"),
+            new MathText(
+                "In the turning frame energy is not conserved, but Jacobi's combination is (Jacobi 1836), and the app checks " +
+                "its drift:"),
+            new MathFormula("C = 2Ω − (ẋ² + ẏ²)"),
+            new MathText(
+                "Where ∂Ω/∂x = ∂Ω/∂y = 0 a craft could float at rest: the five Lagrange points. L1, L2 and L3 lie on the " +
+                "Earth–Moon line (solved here by Newton's method); L4 and L5 make equilateral triangles with Earth and the Moon:"),
+            new MathValues(
+            [
+                ("L1", $"x = {F(lp[0].X)}  ({Km(lp[0].X + mu)} from Earth, {Km(1 - mu - lp[0].X)} from the Moon)"),
+                ("L2", $"x = {F(lp[1].X)}  ({Km(lp[1].X - 1 + mu)} beyond the Moon)"),
+                ("L3", $"x = {F(lp[2].X)}  ({Km(-lp[2].X - mu)} from Earth)"),
+                ("L4, L5", $"({F(lp[3].X)}, ±{F(lp[3].Y)})"),
+                ("C at L1, L2, L3, L4", $"{F(CAt(0))}, {F(CAt(1))}, {F(CAt(2))}, {F(CAt(3))}"),
+                ("C of this orbit", R(c)),
+            ]),
+            new MathText(
+                "Since v² ≥ 0 the craft can only go where 2Ω ≥ C. This orbit's C is below the value at every Lagrange point, " +
+                "so no region is closed to it: only its speed and the chaos decide where it goes."),
+
+            new MathHeading("Arenstorf's orbit"),
+            new MathText(
+                "Richard Arenstorf (1963) found closed paths that loop round Earth and the Moon, the kind of free-return " +
+                "trajectory studied for Apollo. The standard one, used to test integrators ever since (Hairer, Nørsett & " +
+                "Wanner, Solving Ordinary Differential Equations I), starts on the Earth–Moon line moving straight across it:"),
+            new MathValues(
+            [
+                ("Arenstorf's μ", R(Scenarios.ArenstorfMu)),
+                ("x₀, ẏ₀", $"{R(Scenarios.ArenstorfX)}, {R(Scenarios.ArenstorfVy)}"),
+                ("Period T", R(Scenarios.ArenstorfPeriod)),
+            ]),
+            new MathText(
+                "His μ is 1 % off today's value, and then the orbit no longer closes. Keeping x₀, the app finds ẏ₀ and T " +
+                "for today's μ with Newton's method, using the orbit's mirror symmetry (it crosses the Earth–Moon line at " +
+                "right angles again at T/2) and stepping μ over in 200 steps. The same procedure gives back Arenstorf's own " +
+                "numbers to 3·10⁻¹⁴, and the new orbit closes to 8·10⁻¹⁰ after a full turn:"),
+            new MathValues(
+            [
+                ("x₀", $"{R(sys.State[0])}  ({Km(sys.State[0] - 1 + mu)} from the Moon's centre)"),
+                ("ẏ₀", $"{R(sys.State[4])}  ({F(Math.Abs(sys.State[4]) * vUnit)} km/s in the turning frame)"),
+                ("Period T", $"{R(Scenarios.SpacecraftPeriod)}  ({F(Scenarios.SpacecraftPeriod * tu)} days)"),
+            ]),
+            new MathText(
+                "It starts " + $"{(sys.State[0] - 1 + mu) * a - RestrictedThreeBody.MoonRadiusKm:#,0}" + " km above the Moon's " +
+                "surface (radius 1,737.4 km). That close pass is what makes the orbit unstable: an error is magnified at each " +
+                "swing past the Moon."),
+
+            new MathHeading("What is left out"),
+            new MathText(
+                "The Moon's real orbit is an ellipse (e = 0.055) tilted 5° to Earth's, and the Sun pulls on everything. Real " +
+                "missions are planned with full ephemerides like DE441 and small engine burns to correct the drift that this " +
+                "page shows is unavoidable."),
+
+            new MathHeading("How the app solves it"),
+            new MathText(
+                "Adaptive Runge–Kutta (Dormand & Prince 1980) with errors kept below 10⁻¹² per step; the steps shrink " +
+                "automatically during the pass near the Moon. If a path hits Earth or the Moon, the craft stops there."),
+        };
+        b.AddRange(Chaos("the craft's starting position",
+            "10 % of the orbit's size (0.12, or " + Km(0.12) + ")"));
+        return b;
+    }
+
+    private static IReadOnlyList<MathBlock> Hyperion(Scenario s, HyperionSpin sys)
+    {
+        double e = sys.E, w0sq = sys.Omega0Squared, w0 = Math.Sqrt(w0sq);
+        double tu = Scenarios.HyperionPeriodDays / (2 * Math.PI);
+        // Resonance half-widths in spin rate, ω₀ √|H(p, e)| (Wisdom, Peale & Mignard 1984).
+        double hSync = 1 - 2.5 * e * e + 13.0 / 16 * Math.Pow(e, 4);
+        double h32 = 3.5 * e - 123.0 / 16 * Math.Pow(e, 3);
+        double h12 = -0.5 * e + Math.Pow(e, 3) / 16;
+        double wSync = w0 * Math.Sqrt(Math.Abs(hSync)), w32 = w0 * Math.Sqrt(Math.Abs(h32)), w12 = w0 * Math.Sqrt(Math.Abs(h12));
+        var b = new List<MathBlock>
+        {
+            new MathHeading("A tidal torque"),
+            new MathText(
+                "Hyperion is far from round, so Saturn pulls harder on its near end than on its far end. If its long axis " +
+                "points at an angle θ − f away from Saturn (θ from the direction of periapsis, f the true anomaly), the " +
+                "difference is a torque that tries to line the axis up with Saturn:"),
+            new MathFormula("C θ̈ = −(3/2) (GM/r³) (B − A) sin 2(θ − f)"),
+            new MathText(
+                "A < B < C are the principal moments of inertia; the spin axis is taken perpendicular to the orbit. With the " +
+                "semi-major axis as the unit of length and 1/n as the unit of time (GM = 1) this is the equation of Wisdom, " +
+                "Peale & Mignard (1984):"),
+            new MathFormula("θ̈ = −(ω₀² / 2r³) sin 2(θ − f),     ω₀² = 3(B − A)/C"),
+            new MathText(
+                "r and f change around the elliptical orbit; the app gets them by solving Kepler's equation at every step:"),
+            new MathFormula("M = E − e sin E,   r = 1 − e cos E,   tan(f/2) = √((1 + e)/(1 − e)) tan(E/2)"),
+
+            new MathHeading("Real numbers"),
+            new MathText(
+                "Orbit: JPL's mean elements. Moments of inertia: Harbison, Thomas & Nicholson (2011), from Cassini's shape " +
+                "model assuming uniform density. Voyager's images gave Wisdom, Peale & Mignard ω₀ ≈ 0.89."),
+            new MathValues(
+            [
+                ("Semi-major axis a", $"{Scenarios.HyperionSemiMajorAxisKm:#,0} km"),
+                ("Eccentricity e", R(e)),
+                ("Orbital period", $"{R(Scenarios.HyperionPeriodDays)} days  (1/n = {F(tu)} days)"),
+                ("A, B, C", $"{R(Scenarios.HyperionA)}, {R(Scenarios.HyperionB)}, {R(Scenarios.HyperionC)}"),
+                ("ω₀² = 3(B − A)/C", F(w0sq)),
+                ("ω₀", F(w0)),
+                ("Size", "361.8 × 258.0 × 204.0 km"),
+            ]),
+
+            new MathHeading("Why the spin cannot settle"),
+            new MathText(
+                "Tides slow most moons until they keep one face to their planet, like ours: a spin rate θ̇ = 1 (in units of " +
+                "n). Around that state, and around the rates where the spin locks to the orbit in other ratios, the torque " +
+                "creates zones of stable rocking, each ω₀√|H(p, e)| wide in θ̇ (Goldreich & Peale 1966):"),
+            new MathFormula("H(1, e) = 1 − 5e²/2 + 13e⁴/16,   H(3/2, e) = 7e/2 − 123e³/16,   H(1/2, e) = −e/2 + e³/16"),
+            new MathValues(
+            [
+                ("θ̇ = 1/2 zone", $"{F(0.5 - w12)} … {F(0.5 + w12)}"),
+                ("θ̇ = 1 zone (synchronous)", $"{F(1 - wSync)} … {F(1 + wSync)}"),
+                ("θ̇ = 3/2 zone", $"{F(1.5 - w32)} … {F(1.5 + w32)}"),
+            ]),
+            new MathText(
+                "For our Moon these zones are narrow and far apart. For Hyperion, so elongated (large ω₀) and on such an " +
+                "eccentric orbit, they overlap, and by Chirikov's criterion (1979) the motion between them is chaotic. " +
+                "Starting like this run, with the long axis towards Saturn at periapsis, the app finds chaos for every " +
+                "spin rate from about 0.7 to 2.5 turns per orbit, and regular motion outside. Tides slowing the spin " +
+                "towards synchronous deliver Hyperion right into that zone, and this run starts there, turning once per orbit."),
+            new MathValues(
+            [
+                ("θ₀", R(sys.Theta)),
+                ("θ̇₀", $"{R(sys.Spin)}  (one turn per orbit, {F(360 / Scenarios.HyperionPeriodDays)}° per day)"),
+                ("Mean anomaly M₀", $"{R(sys.MeanAnomaly)}  (at periapsis)"),
+            ]),
+            new MathText(
+                "The app measures a Lyapunov time of about 30 days, under one and a half orbits. Wisdom, Peale & Mignard " +
+                "also showed that in three dimensions even the synchronous spin is unstable, so the real Hyperion tumbles with a " +
+                "wandering axis, as Voyager 2 (1981) and Cassini (2005) saw. Hyperion's light curves are chaotic too " +
+                "(Klavetter 1989)."),
+
+            new MathHeading("What is left out"),
+            new MathText(
+                "The spin is kept in the plane of the orbit (the real one tumbles in 3-D), the orbit is a fixed Kepler ellipse " +
+                "(Titan, with which Hyperion is in a 4:3 resonance, slowly changes it) and Hyperion is drawn enormously " +
+                "enlarged: at true scale it would be a hundred-thousandth of the screen."),
+
+            new MathHeading("How the app solves it"),
+            new MathText(
+                "Adaptive Runge–Kutta (Dormand & Prince 1980), errors below 10⁻¹² per step. There is no conserved energy " +
+                "to check: Saturn's tide keeps changing the spin's energy, although the motion still keeps phase-space " +
+                "volume (it is Hamiltonian)."),
+        };
+        b.AddRange(Chaos("the angle θ and the spin rate θ̇",
+            "10 % of the largest possible difference between two orientations (90°, since the moon looks the same turned " +
+            "half a turn), so 9°"));
+        return b;
+    }
+
+    private static IReadOnlyList<MathBlock> Pendulum(Scenario s, DoublePendulum sys)
+    {
+        double g = sys.G, l = sys.L1;
+        double wSlow = Math.Sqrt(g / l * (2 - Math.Sqrt(2))), wFast = Math.Sqrt(g / l * (2 + Math.Sqrt(2)));
+        double e0 = sys.Energy();
+        double flipOuter = sys.M2 * g * 2 * sys.L2, flipInner = (sys.M1 + sys.M2) * g * 2 * sys.L1;
+        var b = new List<MathBlock>
+        {
+            new MathHeading("Lagrange's equations"),
+            new MathText(
+                "Two bobs of mass m₁ and m₂ on light rigid rods of length l₁ and l₂, the first hanging from a fixed pivot and " +
+                "the second from the first. Their angles θ₁, θ₂ from straight down describe everything. Kinetic and " +
+                "potential energy (heights from where the bobs hang at rest):"),
+            new MathFormula("T = ½(m₁ + m₂) l₁² θ̇₁² + ½ m₂ l₂² θ̇₂² + m₂ l₁ l₂ θ̇₁ θ̇₂ cos(θ₁ − θ₂)"),
+            new MathFormula("V = (m₁ + m₂) g l₁ (1 − cos θ₁) + m₂ g l₂ (1 − cos θ₂)"),
+            new MathText("Lagrange's equations for L = T − V give, with Δ = θ₁ − θ₂ and D = 2m₁ + m₂ − m₂ cos 2Δ:"),
+            new MathFormula("θ̈₁ = [−g(2m₁ + m₂) sin θ₁ − m₂ g sin(θ₁ − 2θ₂) − 2 sin Δ m₂ (θ̇₂² l₂ + θ̇₁² l₁ cos Δ)] / (l₁ D)"),
+            new MathFormula("θ̈₂ = [2 sin Δ (θ̇₁² l₁ (m₁ + m₂) + g (m₁ + m₂) cos θ₁ + θ̇₂² l₂ m₂ cos Δ)] / (l₂ D)"),
+
+            new MathHeading("Real numbers"),
+            new MathValues(
+            [
+                ("m₁, m₂", $"{R(sys.M1)} kg, {R(sys.M2)} kg"),
+                ("l₁, l₂", $"{R(sys.L1)} m, {R(sys.L2)} m"),
+                ("g (standard gravity, exact by definition)", $"{R(g)} m/s²"),
+                ("θ₁₀, θ₂₀", "π/2, π/2 (both arms horizontal)"),
+                ("θ̇₁₀, θ̇₂₀", "0, 0 (released from rest)"),
+                ("Energy E", $"{R(e0)} J"),
+            ]),
+
+            new MathHeading("Gentle swings are regular"),
+            new MathText(
+                "For small swings sin θ ≈ θ and the equations become linear. With equal masses and rods they have two normal " +
+                "modes, the arms swinging together or against each other:"),
+            new MathFormula("ω² = (g/l)(2 ∓ √2)"),
+            new MathValues(
+            [
+                ("Together", $"period {F(2 * Math.PI / wSlow)} s"),
+                ("Against each other", $"period {F(2 * Math.PI / wFast)} s"),
+            ]),
+            new MathText(
+                "Any small swing is a mix of the two, and since the periods are in no simple ratio it never quite repeats, " +
+                "but it stays predictable."),
+
+            new MathHeading("Hard swings are chaotic"),
+            new MathText(
+                "The state (θ₁, θ₂, θ̇₁, θ̇₂) has four numbers and only one conserved quantity, the energy, so nothing " +
+                "forbids chaos, and from a large release it takes over. Energy decides what is possible:"),
+            new MathValues(
+            [
+                ("To flip the outer arm over (2 m₂ g l₂)", $"{F(flipOuter)} J"),
+                ("To flip the inner arm over (2 (m₁ + m₂) g l₁)", $"{F(flipInner)} J"),
+                ("Available here", $"{F(e0)} J"),
+            ]),
+            new MathText(
+                "So the outer arm can whirl over the top, and does so unpredictably, while the inner arm never can."),
+
+            new MathHeading("What is left out"),
+            new MathText(
+                "Friction at the pivots and air drag, which make a real double pendulum slow down within a minute or so, " +
+                "and the mass of the rods. Without friction the energy is conserved, and the app checks its drift."),
+
+            new MathHeading("How the app solves it"),
+            new MathText(
+                "Adaptive Runge–Kutta (Dormand & Prince 1980), errors below 10⁻¹² per step, in real time: one second on " +
+                "screen is one second for the pendulum."),
+        };
+        b.AddRange(Chaos("the outer bob's angle and angular speed",
+            "10 % of the pendulum's reach (the two rods, 2 m), so 20 cm"));
         return b;
     }
 
