@@ -168,4 +168,4 @@ xcrun devicectl device install app --device "$UDID" "$APP"
 echo "Installed."
 $LAUNCH || exit 0
 xcrun devicectl device process launch --terminate-existing --device "$UDID" "$BUNDLE" \
-  || die "installed, but it would not open. Wake the TV and open Three-Body Chaos from its home screen."
+  || die "installed, but it would not open. Wake the TV and open Chaos from its home screen."

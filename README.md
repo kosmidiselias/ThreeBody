@@ -1,4 +1,4 @@
-# Three-Body Chaos
+# Chaos
 
 A cross-platform app (.NET MAUI: iOS, Android, macOS via Mac Catalyst, Windows, plus a native Apple TV app) that
 simulates the gravitational three-body problem and makes its chaos visible. By kosmilab.
