@@ -20,7 +20,7 @@ public sealed class AboutPage : ContentPage
         var content = new VerticalStackLayout { Spacing = 6 * k, Padding = new Thickness(20, 8, 20, 32), MaximumWidthRequest = 680 * k };
 
         // ── Header
-        content.Add(new Label { Text = "Three-Body Chaos", FontFamily = "OpenSansSemibold", FontSize = 26 * k });
+        content.Add(new Label { Text = "Chaos", FontFamily = "OpenSansSemibold", FontSize = 26 * k });
         content.Add(new Label
         {
             Text = $"Version {AppInfo.Current.VersionString} ({AppInfo.Current.BuildString}) · by kosmilab",

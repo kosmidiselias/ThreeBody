@@ -10,7 +10,7 @@ public partial class App : Application
 
 	protected override Window CreateWindow(IActivationState? activationState)
 	{
-		var window = new Window { Title = "Three-Body Chaos" };
+		var window = new Window { Title = "Chaos" };
 		// Music of the spheres: starts with the intro, pauses in the background.
 		Services.Music.Enabled = Services.AppSettings.Load().Music && Services.DebugHooks.Get("NO_MUSIC") != "1";
 		window.Stopped += (_, _) => Services.Music.SetForeground(false);

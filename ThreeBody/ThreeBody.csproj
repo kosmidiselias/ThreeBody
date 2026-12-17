@@ -15,7 +15,7 @@
 		<MauiXamlInflator>SourceGen</MauiXamlInflator>
 
 		<!-- Display name -->
-		<ApplicationTitle>Three-Body Chaos</ApplicationTitle>
+		<ApplicationTitle>Chaos</ApplicationTitle>
 
 		<!-- App Identifier -->
 		<ApplicationId>com.kosmilab.threebody</ApplicationId>
