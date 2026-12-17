@@ -95,4 +95,20 @@ public class LorenzTests(ITestOutputHelper output)
         Assert.Equal(1, exp.Time, 9);
         Assert.All(exp.Shadows, s => Assert.Equal(exp.Time, s.Time, 12));
     }
+
+    [Fact]
+    public void Every_system_has_a_math_page_and_Lorenz_gets_its_own()
+    {
+        foreach (var s in Scenarios.All) Assert.NotEmpty(ScenarioMath.For(s, 7));
+        var text = string.Join("\n", ScenarioMath.For(Scenarios.Get("lorenz"), 0).Select(b => b switch
+        {
+            MathHeading h => h.Text, MathText t => t.Text, MathFormula f => f.Text,
+            MathValues v => string.Join("; ", v.Rows.Select(r => $"{r.Name} = {r.Value}")), _ => "",
+        }));
+        output.WriteLine(text);
+        Assert.Contains("dx/dt = σ (y − x)", text);
+        Assert.DoesNotContain("Newton", text);
+        Assert.Contains("= -13.6667", text);   // divergence −(σ + 1 + β)
+        Assert.Contains("24.7368", text);    // ρ where the two rolls lose stability
+    }
 }

@@ -64,7 +64,13 @@ public class PhysicsTests(ITestOutputHelper output)
         var s = Scenarios.Get("lagrange");
         var start = s.CreateBodies();
         var end = Run("lagrange", s.Period!.Value);
-        Assert.True(PositionDistance(start, end) < 1e-6);
+        double d = PositionDistance(start, end);
+        output.WriteLine($"lagrange return error {d:E2}");
+        Assert.True(d < 1e-6, $"return error {d}");
+        // Halfway round each star is at the far end of its ellipse: r = a(1 + e) = 1.5, three times the start.
+        var half = Run("lagrange", s.Period!.Value / 2);
+        var (x, y) = half.Position(0);
+        Assert.InRange(Math.Sqrt(x * x + y * y), 1.5 - 1e-6, 1.5 + 1e-6);
     }
 
     [Fact]

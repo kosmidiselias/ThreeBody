@@ -27,7 +27,7 @@ Predictability horizons measured from a 10⁻⁸ start (see `ThreeBody.Tests`):
 | System | Behaviour | Prediction lost at |
 |---|---|---|
 | Random triple | chaotic | t ≈ 18 |
-| Lagrange triangle | unstable | t ≈ 33 |
+| Lagrange triangle (elliptic, e = 0.5) | unstable | t ≈ 27 |
 | Pythagorean (3-4-5) | chaotic, the mass-3 star escapes at t ≈ 65 | t ≈ 62 |
 | Butterfly I | unstable periodic | t ≈ 181 |
 | Lorenz attractor (comparison) | chaotic, dissipative | t ≈ 35 |
@@ -35,7 +35,7 @@ Predictability horizons measured from a 10⁻⁸ start (see `ThreeBody.Tests`):
 
 ## Scenarios
 
-Figure-eight (Chenciner–Montgomery), Lagrange triangle, Pythagorean problem (Burrau), the Šuvakov–Dmitrašinović orbits
+Figure-eight (Chenciner–Montgomery), Lagrange triangle (on elliptic orbits; no system moves on circles), Pythagorean problem (Burrau), the Šuvakov–Dmitrašinović orbits
 Butterfly I, Moth I, Yin-yang Ia, Dragonfly and Goggles, the real Sun, Earth and Moon, random bound
 triples (Restart gives a new one), and, for comparison, the Lorenz attractor.
 
@@ -111,6 +111,21 @@ derive from; `Scenario.CreateBodies()` gives the N-body system and `Scenarios.Gr
 | `ThreeBody.TvOS` | Apple TV app (plain .NET for tvOS + SkiaSharp; not in the solution) |
 | `ThreeBody.Tests` | xUnit: conservation laws, periodic-orbit returns, Pythagorean escape, chaos/regularity, Lorenz attractor and λ |
 
+## Math pages and music
+
+The ∑ button opens a page for the current system: Newton's equations, the theory and sources behind that system,
+the exact starting values used (round-trip precision), its energy and angular momentum, and for the Sun–Earth–Moon the
+Kepler orbits computed from JPL's data (`ThreeBody.Core/ScenarioMath.cs`).
+
+The background music is the real Solar System from 1 January 2000 played as Kepler's music of the spheres
+(*Harmonices Mundi*, 1619): every planet sings a pitch proportional to its angular speed around the Sun (JPL Keplerian
+elements, Kepler's equation solved at every sample), and a bell rings at each perihelion. It is shaped to relax,
+following music-physiology research: 10-second swells (0.1 Hz, about 6 a minute; Bernardi et al., *Circulation* 2009),
+slow change (one Earth year lasts 3 minutes), a low register, soft timbre and a consonant just-intonation floor, tuned
+to A = 432 Hz (weak evidence, used only as the reference pitch); no binaural beats (mixed evidence, headphones only).
+Sources are listed in `tools/MusicGen/Program.cs`. `tools/make-music.sh` regenerates it with `tools/MusicGen`. Settings › Music of the spheres turns it off; on
+iPhone it follows the silent switch.
+
 ## About page and readings
 
 Settings › About explains every reading and setting, lists the systems with their sources, and has a support
@@ -127,7 +142,7 @@ The Apple TV icon layers and Top Shelf images are made by `dotnet run --project 
 ## Apple TV
 
 Siri Remote: swipe or press left/right to change system, up/down for speed, click to restart (a new random triple),
-play/pause to pause. The screen saver is off while the app runs.
+play/pause to pause, hold play/pause to turn the music on or off (remembered). The screen saver is off while the app runs.
 
 ## Install on devices
 

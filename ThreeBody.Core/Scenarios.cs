@@ -40,6 +40,9 @@ public sealed record Scenario(
 
     /// <summary>Optional body colours (0xRRGGBB), e.g. a yellow Sun.</summary>
     public uint[]? Colors { get; init; }
+
+    /// <summary>Two-body orbits worth marking with their closest and farthest points.</summary>
+    public OrbitGuide[] Orbits { get; init; } = [];
 }
 
 public static class Scenarios
@@ -62,8 +65,8 @@ public static class Scenarios
                 [(-Figure8Vx / 2, -Figure8Vy / 2), (-Figure8Vx / 2, -Figure8Vy / 2), (Figure8Vx, Figure8Vy)])),
 
         new("lagrange", "Lagrange triangle",
-            "An equilateral triangle that turns as one rigid body (Lagrange 1772). For equal masses it is unstable: rounding errors alone eventually tear it apart.",
-            Behaviour.Unstable, 1.5, 2 * Math.PI / Math.Sqrt(1 / Math.Sqrt(3)), 0,
+            "Lagrange's exact solution (1772): the stars stay on the corners of an equilateral triangle that turns and breathes, each one tracing a Kepler ellipse (here e = 0.5) around the centre of mass. For equal masses it is unstable: rounding errors alone eventually tear it apart.",
+            Behaviour.Unstable, 1.5, LagrangePeriod, 0,
             _ => Lagrange()),
 
         new("pythagorean", "Pythagorean problem",
@@ -84,6 +87,11 @@ public static class Scenarios
         {
             Units = SolarSystem.Units,
             Colors = [0xFFD166, 0x4D9FFF, 0xC8CCD6],
+            Orbits =
+            [
+                new("Earth and Moon around the Sun", [0], [1, 2], "perihelion", "aphelion"),
+                new("Moon around Earth", [1], [2], "perigee", "apogee"),
+            ],
         },
 
         new("random", "Random triple",
@@ -120,20 +128,33 @@ public static class Scenarios
             Behaviour.Unstable, speed, period, 0,
             _ => Build([1, 1, 1], [(-1, 0), (1, 0), (0, 0)], [(p1, p2), (p1, p2), (-2 * p1, -2 * p2)]));
 
+    /// <summary>Eccentricity of each star's ellipse in the Lagrange solution (any 0 ≤ e < 1 is an exact solution).</summary>
+    public const double LagrangeEccentricity = 0.5;
+
+    /// <summary>
+    /// Equal masses m on the corners of an equilateral triangle, distance r from the centre: the two pulls of G m²/s²
+    /// (side s = √3 r) meet at 60°, so each star feels G m²/(√3 r²) towards the centre, an inverse-square force with
+    /// μ = m/√3. Each star then moves on a Kepler ellipse with that μ and the triangle stays equilateral (homographic
+    /// solution). They start at the closest point, r = a(1 − e), at the Kepler speed √(μ(1 + e)/r); a = 1.
+    /// </summary>
     private static NBodySystem Lagrange()
     {
-        // Equal masses on a unit circle: each feels a net pull of m/(√3 r²) towards the centre.
-        double v = Math.Sqrt(1 / Math.Sqrt(3));
+        const double m = 1, a = 1, e = LagrangeEccentricity;
+        double mu = m / Math.Sqrt(3), r = a * (1 - e);
+        double v = Math.Sqrt(mu * (1 + e) / r);
         var pos = new (double, double)[3];
         var vel = new (double, double)[3];
         for (int i = 0; i < 3; i++)
         {
-            double a = Math.PI / 2 + i * 2 * Math.PI / 3;
-            pos[i] = (Math.Cos(a), Math.Sin(a));
-            vel[i] = (-v * Math.Sin(a), v * Math.Cos(a));
+            double ang = Math.PI / 2 + i * 2 * Math.PI / 3;
+            pos[i] = (r * Math.Cos(ang), r * Math.Sin(ang));
+            vel[i] = (-v * Math.Sin(ang), v * Math.Cos(ang));
         }
-        return Build([1, 1, 1], pos, vel);
+        return Build([m, m, m], pos, vel);
     }
+
+    /// <summary>Kepler's third law with μ = m/√3 and a = 1: T = 2π √(a³/μ).</summary>
+    private static double LagrangePeriod => 2 * Math.PI * Math.Sqrt(Math.Sqrt(3));
 
     private static NBodySystem Random(int seed)
     {

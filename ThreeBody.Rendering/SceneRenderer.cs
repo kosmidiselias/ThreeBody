@@ -120,6 +120,8 @@ public sealed class SceneRenderer : IDisposable
                 DrawTrail(canvas, exp.Primary.Trails[i], opt.TrailPoints, Col(i), 2.0f * d, 230, heads[i], Map, chunks: 24);
         }
 
+        DrawOrbitGuides(canvas, exp, Map, width, height, d);
+
         for (int i = 0; i < primary.Count; i++)
             DrawBody(canvas, heads[i], BodyRadius(primary, i) * d, Col(i), camera.FollowBody == i, d);
 
@@ -165,6 +167,53 @@ public sealed class SceneRenderer : IDisposable
             float f = (k + 1) / (float)nChunks;
             _stroke.Color = color.WithAlpha((byte)(maxAlpha * f * f));
             DrawBuilt(canvas, _stroke);
+        }
+    }
+
+    /// <summary>
+    /// Marks the closest and farthest points of the scenario's two-body orbits (e.g. perihelion and aphelion), joined
+    /// through the focus, with their real distances. Shown only when the orbit is a sensible size on screen.
+    /// </summary>
+    private void DrawOrbitGuides(SKCanvas canvas, ChaosExperiment exp, Func<double, double, SKPoint> map, int width, int height, float d)
+    {
+        var sc = exp.Scenario;
+        if (exp.Primary.System is not NBodySystem bodies) return; // orbits need bodies (not the Lorenz system)
+        _font.Size = 11 * d;
+        foreach (var g in sc.Orbits)
+        {
+            var o = Kepler.Osculating(bodies, g.Central, g.Orbiter);
+            if (!o.IsBound) continue;
+            var p = map(o.Periapsis.X, o.Periapsis.Y);
+            var q = map(o.Apoapsis.X, o.Apoapsis.Y);
+            float len = SKPoint.Distance(p, q);
+            if (len < 90 * d || len > 3 * Math.Max(width, height)) continue;
+
+            using (var dash = SKPathEffect.CreateDash([3 * d, 5 * d], 0))
+            {
+                _stroke.PathEffect = dash;
+                _stroke.StrokeWidth = 1 * d;
+                _stroke.Color = new SKColor(0x9A, 0xA6, 0xC8, 110);
+                canvas.DrawLine(p, q, _stroke);
+                _stroke.PathEffect = null;
+            }
+            _fill.Color = new SKColor(0xF2, 0xF5, 0xFF, 200);
+            canvas.DrawCircle(p, 2.5f * d, _fill);
+            canvas.DrawCircle(q, 2.5f * d, _fill);
+            Label(p, q, $"{g.NearName} {Readout.Length(sc, o.PeriapsisDistance)}");
+            Label(q, p, $"{g.FarName} {Readout.Length(sc, o.ApoapsisDistance)}");
+        }
+
+        void Label(SKPoint at, SKPoint other, string text)
+        {
+            // Just beyond the point, away from the other end, kept on screen.
+            float dx = at.X - other.X, dy = at.Y - other.Y, l = MathF.Max(1, MathF.Sqrt(dx * dx + dy * dy));
+            float x = at.X + dx / l * 10 * d, y = at.Y + dy / l * 10 * d + 4 * d;
+            var align = dx >= 0 ? SKTextAlign.Left : SKTextAlign.Right;
+            float w = _font.MeasureText(text);
+            x = align == SKTextAlign.Left ? Math.Clamp(x, 4 * d, width - w - 4 * d) : Math.Clamp(x, w + 4 * d, width - 4 * d);
+            y = Math.Clamp(y, 14 * d, height - 4 * d);
+            _text.Color = new SKColor(0xC8, 0xD0, 0xE8, 210);
+            canvas.DrawText(text, x, y, align, _font, _text);
         }
     }
 
