@@ -351,6 +351,14 @@ public partial class MainPage : ContentPage
         UpdateHud();
     }
 
+    private void OnMusicToggled(object? sender, ToggledEventArgs e)
+    {
+        if (_loadingUi) return;
+        _settings.Music = e.Value;
+        _settings.Save();
+        Music.Enabled = e.Value;
+    }
+
     private void OnToggleInfo(object? sender, EventArgs e)
     {
         _settings.ShowInfo = !_settings.ShowInfo;
@@ -366,6 +374,8 @@ public partial class MainPage : ContentPage
     }
 
     private async void OnAbout(object? sender, EventArgs e) => await Navigation.PushModalAsync(new Pages.AboutPage());
+
+    private async void OnShowMath(object? sender, EventArgs e) => await Navigation.PushModalAsync(new Pages.MathPage(Scenario, _settings.Seed));
 
     private void OnToggleSettings(object? sender, EventArgs e) => SettingsPanel.IsVisible = !SettingsPanel.IsVisible;
 
@@ -386,6 +396,7 @@ public partial class MainPage : ContentPage
         IntegratorPicker.SelectedIndex = _settings.Integrator == IntegratorKind.Yoshida ? 1 : 0;
         ChartSwitch.IsToggled = _settings.ShowChart;
         ShadowTrailsSwitch.IsToggled = _settings.ShowShadowTrails;
+        MusicSwitch.IsToggled = _settings.Music;
         _loadingUi = false;
         RefreshSettingLabels();
     }

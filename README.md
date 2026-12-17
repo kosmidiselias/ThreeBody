@@ -25,14 +25,14 @@ Predictability horizons measured from a 10⁻⁸ start (see `ThreeBody.Tests`):
 | System | Behaviour | Prediction lost at |
 |---|---|---|
 | Random triple | chaotic | t ≈ 18 |
-| Lagrange triangle | unstable | t ≈ 33 |
+| Lagrange triangle (elliptic, e = 0.5) | unstable | t ≈ 27 |
 | Pythagorean (3-4-5) | chaotic, the mass-3 star escapes at t ≈ 65 | t ≈ 62 |
 | Butterfly I | unstable periodic | t ≈ 181 |
 | Figure-eight, Sun–Earth–Moon | regular | still predictable |
 
 ## Scenarios
 
-Figure-eight (Chenciner–Montgomery), Lagrange triangle, Pythagorean problem (Burrau), the Šuvakov–Dmitrašinović orbits
+Figure-eight (Chenciner–Montgomery), Lagrange triangle (on elliptic orbits; no system moves on circles), Pythagorean problem (Burrau), the Šuvakov–Dmitrašinović orbits
 Butterfly I, Moth I, Yin-yang Ia, Dragonfly and Goggles, the real Sun, Earth and Moon, and random bound
 triples (Restart gives a new one).
 
@@ -83,6 +83,18 @@ animation, and no value is rounded or invented:
 | `ThreeBody` | MAUI app (iOS, Android, Mac Catalyst, Windows) |
 | `ThreeBody.TvOS` | Apple TV app (plain .NET for tvOS + SkiaSharp; not in the solution) |
 | `ThreeBody.Tests` | xUnit: conservation laws, periodic-orbit returns, Pythagorean escape, chaos/regularity |
+
+## Math pages and music
+
+The ∑ button opens a page for the current system: Newton's equations, the theory and sources behind that system,
+the exact starting values used (round-trip precision), its energy and angular momentum, and for the Sun–Earth–Moon the
+Kepler orbits computed from JPL's data (`ThreeBody.Core/ScenarioMath.cs`).
+
+The background music is the real Solar System from 1 January 2000 played as Kepler's music of the spheres
+(*Harmonices Mundi*, 1619): every planet sings a pitch proportional to its angular speed around the Sun (JPL Keplerian
+elements, Kepler's equation solved at every sample), and a bell rings at each perihelion; one Earth year lasts a
+minute. `tools/make-music.sh` regenerates it with `tools/MusicGen`. Settings › Music of the spheres turns it off; on
+iPhone it follows the silent switch.
 
 ## About page and readings
 

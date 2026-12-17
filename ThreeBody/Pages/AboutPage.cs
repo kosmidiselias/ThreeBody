@@ -81,6 +81,7 @@ public sealed class AboutPage : ContentPage
             "Changing it restarts the run.");
         Item("Separation chart", "Shows or hides the chart.");
         Item("Shadow trails", "Draws the recent paths of the shadows, so you can see them peel away from the real stars.");
+        Item("Music of the spheres", "Turns the background music on or off (it also follows the silent switch).");
 
         // ── Controls
         content.Add(Heading("Controls", k));
@@ -113,6 +114,16 @@ public sealed class AboutPage : ContentPage
             "Burrau's Pythagorean problem (1913), the figure-eight of Chenciner and Montgomery (2000) and the orbits found by " +
             "Šuvakov and Dmitrašinović (2013). Published values are rounded (to 8 and 6 digits), which leaves the periodic " +
             "orbits slightly open, so they were refined within that rounding until each one closes to 10⁻¹⁰ or better.", k));
+
+        // ── Music
+        content.Add(Heading("The music", k));
+        content.Add(Paragraph(
+            "The background music is the real Solar System from 1 January 2000, played the way Johannes Kepler imagined " +
+            "in Harmonices Mundi (1619): each planet, Mercury to Saturn, sings a tone proportional to its angular speed " +
+            "around the Sun, rising as it nears the Sun and falling as it moves away, moved by whole octaves into hearing " +
+            "range. A soft bell rings whenever a planet passes perihelion. Orbits are JPL's Keplerian elements; one Earth " +
+            "year lasts a minute. The intervals are Kepler's own: Earth swings by a semitone (16:15), Mars by nearly a " +
+            "fifth, Jupiter a minor third, Saturn a major third. Written by the app's own code, not a recording.", k));
 
         // ── Privacy
         content.Add(Heading("Privacy", k));

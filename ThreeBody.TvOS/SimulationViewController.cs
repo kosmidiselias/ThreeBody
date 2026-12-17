@@ -1,3 +1,4 @@
+using AVFoundation;
 using Foundation;
 using UIKit;
 
@@ -12,6 +13,7 @@ public sealed class SimulationViewController : UIViewController
 {
     private SimulationView _sim = null!;
     private IntroView? _intro;
+    private AVAudioPlayer? _music;
 
     public override void LoadView()
     {
@@ -38,8 +40,32 @@ public sealed class SimulationViewController : UIViewController
     public override void ViewDidAppear(bool animated)
     {
         base.ViewDidAppear(animated);
+        StartMusic();
         if (_intro is not null) _intro.Start();
         else _sim.Start();
+    }
+
+    /// <summary>The music of the spheres (music.m4a from tools/MusicGen), looping and faded in.</summary>
+    private void StartMusic()
+    {
+        if (_music is not null) return;
+        try
+        {
+            AVAudioSession.SharedInstance().SetCategory(AVAudioSessionCategory.Ambient);
+            AVAudioSession.SharedInstance().SetActive(true);
+            var url = NSBundle.MainBundle.GetUrlForResource("music", "m4a");
+            if (url is null) return;
+            _music = AVAudioPlayer.FromUrl(url, out _);
+            if (_music is null) return;
+            _music.NumberOfLoops = -1;
+            _music.Volume = 0;
+            _music.Play();
+            _music.SetVolume(0.55f, 3);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"Music: {e.Message}");
+        }
     }
 
     private void OnIntroFinished()
