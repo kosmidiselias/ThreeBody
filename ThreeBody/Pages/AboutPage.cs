@@ -121,9 +121,17 @@ public sealed class AboutPage : ContentPage
             "The background music is the real Solar System from 1 January 2000, played the way Johannes Kepler imagined " +
             "in Harmonices Mundi (1619): each planet, Mercury to Saturn, sings a tone proportional to its angular speed " +
             "around the Sun, rising as it nears the Sun and falling as it moves away, moved by whole octaves into hearing " +
-            "range. A soft bell rings whenever a planet passes perihelion. Orbits are JPL's Keplerian elements; one Earth " +
-            "year lasts a minute. The intervals are Kepler's own: Earth swings by a semitone (16:15), Mars by nearly a " +
-            "fifth, Jupiter a minor third, Saturn a major third. Written by the app's own code, not a recording.", k));
+            "range. A soft bell rings whenever a planet passes perihelion. Orbits are JPL's Keplerian elements. The " +
+            "intervals are Kepler's own: Earth swings by a semitone (16:15), Mars by nearly a fifth, Jupiter a minor " +
+            "third, Saturn a major third.", k));
+        content.Add(Paragraph(
+            "It is shaped to relax, following research on music and the body: it swells and ebbs every 10 seconds, about " +
+            "six times a minute, because crescendos raise heart rate and breathing and decrescendos lower them, and " +
+            "10-second phrases fall in step with the body's own slow 0.1 Hz rhythm (Bernardi et al., Circulation 2009). " +
+            "It changes slowly (a year lasts 3 minutes), stays low and soft, and rests on a consonant chord, the features " +
+            "reviews link with lower stress. It is tuned to A = 432 Hz; the evidence for that is weak (one small trial " +
+            "found a slightly larger heart-rate drop than 443 Hz, not a significant difference), so it is used only as " +
+            "the reference pitch. No binaural beats: their evidence is mixed and they need headphones.", k));
 
         // ── Privacy
         content.Add(Heading("Privacy", k));

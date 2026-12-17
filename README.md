@@ -92,8 +92,11 @@ Kepler orbits computed from JPL's data (`ThreeBody.Core/ScenarioMath.cs`).
 
 The background music is the real Solar System from 1 January 2000 played as Kepler's music of the spheres
 (*Harmonices Mundi*, 1619): every planet sings a pitch proportional to its angular speed around the Sun (JPL Keplerian
-elements, Kepler's equation solved at every sample), and a bell rings at each perihelion; one Earth year lasts a
-minute. `tools/make-music.sh` regenerates it with `tools/MusicGen`. Settings › Music of the spheres turns it off; on
+elements, Kepler's equation solved at every sample), and a bell rings at each perihelion. It is shaped to relax,
+following music-physiology research: 10-second swells (0.1 Hz, about 6 a minute; Bernardi et al., *Circulation* 2009),
+slow change (one Earth year lasts 3 minutes), a low register, soft timbre and a consonant just-intonation floor, tuned
+to A = 432 Hz (weak evidence, used only as the reference pitch); no binaural beats (mixed evidence, headphones only).
+Sources are listed in `tools/MusicGen/Program.cs`. `tools/make-music.sh` regenerates it with `tools/MusicGen`. Settings › Music of the spheres turns it off; on
 iPhone it follows the silent switch.
 
 ## About page and readings
