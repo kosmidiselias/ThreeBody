@@ -102,6 +102,17 @@ public sealed class SimulationView : SKCanvasView
 
     private void Touched() => _lastInput = _clock.Elapsed;
 
+    private string? _notice;
+    private TimeSpan _noticeAt;
+
+    /// <summary>Shows a short message (e.g. "Music off") in the middle of the screen for a few seconds.</summary>
+    public void Notify(string text)
+    {
+        _notice = text;
+        _noticeAt = _clock.Elapsed;
+        Touched();
+    }
+
     // ───────────────────────────── frame loop ─────────────────────────────
 
     private void Tick()
@@ -167,8 +178,19 @@ public sealed class SimulationView : SKCanvasView
         if (alpha > 0)
         {
             _text.Color = Muted.WithAlpha((byte)(220 * alpha));
-            canvas.DrawText("Swipe ◀ ▶  change system      Swipe ▲ ▼  speed      Click  restart      ▶❚❚  pause",
+            canvas.DrawText("Swipe ◀ ▶  change system      Swipe ▲ ▼  speed      Click  restart      ▶❚❚  pause      Hold ▶❚❚  music on/off",
                 x, 1080 - 70, SKTextAlign.Left, _small, _text);
+        }
+        if (_notice is not null)
+        {
+            double age = (_clock.Elapsed - _noticeAt).TotalSeconds;
+            float na = (float)Math.Clamp(1 - (age - 2) / 0.6, 0, 1);
+            if (na <= 0) _notice = null;
+            else
+            {
+                _text.Color = Text.WithAlpha((byte)(255 * na));
+                canvas.DrawText(_notice, 1920 / 2f, 1080 - 150, SKTextAlign.Center, _title, _text);
+            }
         }
         canvas.Restore();
 

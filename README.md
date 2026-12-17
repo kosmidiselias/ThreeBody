@@ -115,7 +115,7 @@ The Apple TV icon layers and Top Shelf images are made by `dotnet run --project 
 ## Apple TV
 
 Siri Remote: swipe or press left/right to change system, up/down for speed, click to restart (a new random triple),
-play/pause to pause. The screen saver is off while the app runs.
+play/pause to pause, hold play/pause to turn the music on or off (remembered). The screen saver is off while the app runs.
 
 ## Install on devices
 

@@ -7,13 +7,24 @@ namespace ThreeBody.TvOS;
 /// <summary>
 /// Hosts the simulator and the intro, and maps the Siri Remote:
 /// swipe or press left/right = previous/next system, up/down = faster/slower,
-/// click = restart (a new random triple), play/pause = pause. Menu leaves the app as usual.
+/// click = restart (a new random triple), play/pause = pause, hold play/pause = music on/off.
+/// Menu leaves the app as usual.
 /// </summary>
 public sealed class SimulationViewController : UIViewController
 {
     private SimulationView _sim = null!;
     private IntroView? _intro;
     private AVAudioPlayer? _music;
+    private const string MusicOffKey = "musicOff";
+    private const double HoldSeconds = 0.8;
+    private NSTimer? _holdTimer;
+    private bool _held;
+
+    private static bool MusicOn
+    {
+        get => !NSUserDefaults.StandardUserDefaults.BoolForKey(MusicOffKey);
+        set => NSUserDefaults.StandardUserDefaults.SetBool(!value, MusicOffKey);
+    }
 
     public override void LoadView()
     {
@@ -48,7 +59,7 @@ public sealed class SimulationViewController : UIViewController
     /// <summary>The music of the spheres (music.m4a from tools/MusicGen), looping and faded in.</summary>
     private void StartMusic()
     {
-        if (_music is not null) return;
+        if (_music is not null || !MusicOn) return;
         try
         {
             AVAudioSession.SharedInstance().SetCategory(AVAudioSessionCategory.Ambient);
@@ -66,6 +77,23 @@ public sealed class SimulationViewController : UIViewController
         {
             Console.WriteLine($"Music: {e.Message}");
         }
+    }
+
+    private void ToggleMusic()
+    {
+        MusicOn = !MusicOn;
+        if (MusicOn)
+        {
+            if (_music is null) StartMusic();
+            else
+            {
+                _music.Volume = 0;
+                _music.Play();
+                _music.SetVolume(0.55f, 2);
+            }
+        }
+        else _music?.Pause();
+        _sim.Notify(MusicOn ? "Music on" : "Music off");
     }
 
     private void OnIntroFinished()
@@ -94,9 +122,39 @@ public sealed class SimulationViewController : UIViewController
                 case UIPressType.UpArrow: _sim.ChangeSpeed(1.5); handled = true; break;
                 case UIPressType.DownArrow: _sim.ChangeSpeed(1 / 1.5); handled = true; break;
                 case UIPressType.Select: _sim.Restart(newSeed: true); handled = true; break;
-                case UIPressType.PlayPause: _sim.TogglePause(); handled = true; break;
+                case UIPressType.PlayPause:
+                    // Decided on release: a short press pauses, holding toggles the music.
+                    _held = false;
+                    _holdTimer?.Invalidate();
+                    _holdTimer = NSTimer.CreateScheduledTimer(HoldSeconds, false, _ => { _held = true; _holdTimer = null; ToggleMusic(); });
+                    handled = true;
+                    break;
             }
         }
         if (!handled) base.PressesBegan(presses, evt);
+    }
+
+    public override void PressesEnded(NSSet<UIPress> presses, UIPressesEvent evt)
+    {
+        bool handled = false;
+        foreach (var press in presses)
+        {
+            if (press.Type != UIPressType.PlayPause || _intro is not null) continue;
+            if (_holdTimer is not null)
+            {
+                _holdTimer.Invalidate();
+                _holdTimer = null;
+                if (!_held) _sim.TogglePause();
+            }
+            handled = true;
+        }
+        if (!handled) base.PressesEnded(presses, evt);
+    }
+
+    public override void PressesCancelled(NSSet<UIPress> presses, UIPressesEvent evt)
+    {
+        _holdTimer?.Invalidate();
+        _holdTimer = null;
+        base.PressesCancelled(presses, evt);
     }
 }
