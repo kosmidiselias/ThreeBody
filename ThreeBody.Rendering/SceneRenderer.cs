@@ -60,8 +60,9 @@ public sealed class SceneRenderer : IDisposable
     private SKColor Col(int i) => _scenario is null ? ColorOf(i) : ColorOf(_scenario, i);
 
     /// <summary>Radius in device-independent units: grows with the cube root of mass (constant density).</summary>
-    public static float BodyRadius(NBodySystem sys, int i)
+    public static float BodyRadius(DynamicalSystem system, int i)
     {
+        if (system is not NBodySystem sys) return 6f; // a state point (Lorenz) has no mass
         double max = sys.Masses.Max();
         return (float)(3.5 + 5.5 * Math.Cbrt(sys.Masses[i] / max));
     }

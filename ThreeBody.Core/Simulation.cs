@@ -63,7 +63,7 @@ public sealed class FrameTrail
     public double Interval { get; }
     public double LastTime { get; private set; } = double.NegativeInfinity;
 
-    public void Add(NBodySystem sys)
+    public void Add(DynamicalSystem sys)
     {
         int idx = (_start + _count) % Capacity;
         for (int i = 0; i < _bodies; i++)
@@ -91,9 +91,10 @@ public sealed class FrameTrail
     /// A snapshot interval that resolves the fastest orbit: 1/100 of the orbital period of the closest pair at the
     /// start (2π √(r³ / (m₁ + m₂))), and at most 0.02 time units.
     /// </summary>
-    public static double IntervalFor(NBodySystem sys)
+    public static double IntervalFor(DynamicalSystem system)
     {
         double t = 0.02;
+        if (system is not NBodySystem sys) return t;
         for (int i = 0; i < sys.Count; i++)
         for (int j = i + 1; j < sys.Count; j++)
         {
@@ -110,9 +111,9 @@ public sealed class FrameTrail
 /// <summary>A system, its integrator and the trails its bodies leave behind.</summary>
 public sealed class Simulation
 {
-    private readonly Action<NBodySystem> _record;
+    private readonly Action<DynamicalSystem> _record;
 
-    public Simulation(NBodySystem system, IIntegrator integrator, int trailCapacity, double trailSpacing, int frameCapacity = 0)
+    public Simulation(DynamicalSystem system, IIntegrator integrator, int trailCapacity, double trailSpacing, int frameCapacity = 0)
     {
         if (frameCapacity > 0)
         {
@@ -132,7 +133,7 @@ public sealed class Simulation
         _record = Record;
     }
 
-    public NBodySystem System { get; }
+    public DynamicalSystem System { get; }
     public IIntegrator Integrator { get; }
     public Trail[] Trails { get; }
     /// <summary>Time-aligned snapshots of every body, if this simulation keeps them (the main system does).</summary>
@@ -143,7 +144,7 @@ public sealed class Simulation
 
     public bool AdvanceTo(double tEnd, int maxSteps) => Integrator.AdvanceTo(System, tEnd, maxSteps, _record);
 
-    private void Record(NBodySystem sys)
+    private void Record(DynamicalSystem sys)
     {
         if (Frames is { } f && sys.Time - f.LastTime >= f.Interval) f.Add(sys);
         double s2 = TrailSpacing * TrailSpacing;

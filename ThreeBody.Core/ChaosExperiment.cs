@@ -28,10 +28,11 @@ public sealed class ChaosExperiment
 
     public ChaosExperiment(Scenario scenario, ExperimentSettings settings)
     {
-        Scenario = scenario;
-        Settings = settings;
-
         var initial = scenario.Create(settings.Seed);
+        Scenario = scenario;
+        // The symplectic integrator is for bodies under gravity only; anything else always uses Runge–Kutta.
+        Settings = initial is NBodySystem ? settings : settings with { Integrator = IntegratorKind.DormandPrince };
+
         InitialExtent = Math.Max(initial.Extent(), 1e-6);
         Threshold = 0.1 * InitialExtent;
         InitialEnergy = initial.Energy();
@@ -46,8 +47,8 @@ public sealed class ChaosExperiment
             // Fan the perturbations out evenly in direction, all with the same size ε.
             double a = 2 * Math.PI * k / settings.Shadows + 0.3;
             var copy = initial.Clone();
-            copy.State[NBodySystem.Dim * body] += settings.Epsilon * Math.Cos(a);
-            copy.State[NBodySystem.Dim * body + 1] += settings.Epsilon * Math.Sin(a);
+            copy.State[DynamicalSystem.Dim * body] += settings.Epsilon * Math.Cos(a);
+            copy.State[DynamicalSystem.Dim * body + 1] += settings.Epsilon * Math.Sin(a);
             Shadows.Add(new Simulation(copy, NewIntegrator(), settings.ShadowTrailCapacity, spacing * 2));
         }
 
@@ -81,6 +82,7 @@ public sealed class ChaosExperiment
     /// <summary>True while the integrators keep up with the requested time.</summary>
     public bool KeepingUp { get; private set; } = true;
 
+    /// <summary>Relative change of the total energy; NaN for a system that has no conserved energy.</summary>
     public double RelativeEnergyError =>
         Math.Abs((Primary.System.Energy() - InitialEnergy) / (InitialEnergy == 0 ? 1 : InitialEnergy));
 
@@ -119,7 +121,7 @@ public sealed class ChaosExperiment
         foreach (var s in Shadows)
         {
             if (Math.Abs(s.Time - t) > 1e-9) continue; // shadow still catching up
-            double d = NBodySystem.PositionSeparation(Primary.System, s.System);
+            double d = DynamicalSystem.PositionSeparation(Primary.System, s.System);
             logSum += Math.Log10(Math.Max(d, 1e-300));
             n++;
         }
@@ -149,14 +151,14 @@ public sealed class ChaosExperiment
 public sealed class LyapunovEstimator
 {
     private const double D0 = 1e-8;
-    private readonly NBodySystem _twin;
+    private readonly DynamicalSystem _twin;
     private readonly IIntegrator _integrator;
     private double _sum;
 
-    public LyapunovEstimator(NBodySystem reference, IIntegrator integrator, int perturbedBody)
+    public LyapunovEstimator(DynamicalSystem reference, IIntegrator integrator, int perturbedBody)
     {
         _twin = reference.Clone();
-        _twin.State[NBodySystem.Dim * perturbedBody] += D0;
+        _twin.State[DynamicalSystem.Dim * perturbedBody] += D0;
         _integrator = integrator;
     }
 
@@ -166,12 +168,12 @@ public sealed class LyapunovEstimator
     /// <summary>Time for errors to grow e-fold (1/λ); infinite when λ ≤ 0.</summary>
     public double LyapunovTime => Exponent > 1e-9 ? 1 / Exponent : double.PositiveInfinity;
 
-    public void Advance(NBodySystem reference, int maxSteps)
+    public void Advance(DynamicalSystem reference, int maxSteps)
     {
         _integrator.AdvanceTo(_twin, reference.Time, maxSteps);
         if (Math.Abs(_twin.Time - reference.Time) > 1e-9) return;
 
-        double d = NBodySystem.PhaseSeparation(reference, _twin);
+        double d = DynamicalSystem.PhaseSeparation(reference, _twin);
         if (d <= 0 || double.IsNaN(d)) return;
         _sum += Math.Log(d / D0);
         double f = D0 / d;

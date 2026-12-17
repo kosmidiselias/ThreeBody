@@ -68,8 +68,14 @@ public sealed class Camera
     /// Frame the whole system, but once a star has been flung far away, stay with the pair left behind
     /// (the runaway gets an arrow at the screen edge instead).
     /// </summary>
-    private static (double X, double Y, double Extent) Target(NBodySystem sys, double r0)
+    private static (double X, double Y, double Extent) Target(DynamicalSystem system, double r0)
     {
+        // Anything that isn't bodies (the Lorenz attractor) stays put: a fixed frame around where it lives.
+        if (system is not NBodySystem sys)
+        {
+            var (vx, vy) = system.ViewCenter();
+            return (vx, vy, r0 * 1.15);
+        }
         var (cx, cy, _) = sys.CenterOfMass();
         double extent = sys.Extent();
         if (sys.Count == 3 && extent > 2.5 * r0)

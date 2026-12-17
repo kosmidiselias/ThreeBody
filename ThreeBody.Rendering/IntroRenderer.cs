@@ -192,7 +192,7 @@ public sealed class IntroRenderer : IDisposable
     {
         var scenario = Scenarios.Get("figure8");
         double period = scenario.Period!.Value;
-        var sys = scenario.Create();
+        var sys = scenario.CreateBodies();
         var integrator = new DormandPrince45(1e-10, 1e-12);
         var orbit = new (float, float)[Samples];
         for (int i = 0; i < Samples; i++)

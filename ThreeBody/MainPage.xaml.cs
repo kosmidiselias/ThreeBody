@@ -131,6 +131,7 @@ public partial class MainPage : ContentPage
         {
             Behaviour.Regular => ("REGULAR · nearby starts stay close", Color.FromArgb("#69F0AE")),
             Behaviour.Unstable => ("UNSTABLE PERIODIC ORBIT · errors grow exponentially", Color.FromArgb("#FFD166")),
+            Behaviour.Attractor => ("CHAOTIC ATTRACTOR · not gravity, for comparison", Color.FromArgb("#C59BFF")),
             _ => ("CHAOTIC", Color.FromArgb("#FF6B6B")),
         };
         UpdateHud();
@@ -195,7 +196,11 @@ public partial class MainPage : ContentPage
                 PredictionLabel.TextColor = Color.FromArgb("#69F0AE");
             }
         }
-        EnergyLabel.Text = $"Energy drift {Readout.Number(exp.RelativeEnergyError)}  ·  {(exp.Settings.Integrator == IntegratorKind.DormandPrince ? "adaptive RK" : "symplectic")}";
+        string method = exp.Settings.Integrator == IntegratorKind.DormandPrince ? "adaptive RK" : "symplectic";
+        // A dissipative system has no energy to check; show how fast it squeezes phase space instead.
+        EnergyLabel.Text = exp.Primary.System.ConservesEnergy
+            ? $"Energy drift {Readout.Number(exp.RelativeEnergyError)}  ·  {method}"
+            : $"No energy to conserve: phase-space volume shrinks ×e every {Readout.Number(-1 / exp.Primary.System.VolumeGrowthRate)}  ·  {method}";
     }
 
 

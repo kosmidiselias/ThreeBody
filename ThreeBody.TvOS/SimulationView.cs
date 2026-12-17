@@ -21,6 +21,7 @@ public sealed class SimulationView : SKCanvasView
     private static readonly SKColor Green = new(0x69, 0xF0, 0xAE);
     private static readonly SKColor Gold = new(0xFF, 0xD1, 0x66);
     private static readonly SKColor Coral = new(0xFF, 0x6B, 0x6B);
+    private static readonly SKColor Violet = new(0xC5, 0x9B, 0xFF);
 
     private readonly SceneRenderer _renderer = new();
     private readonly Camera _camera = new();
@@ -139,6 +140,7 @@ public sealed class SimulationView : SKCanvasView
         {
             Behaviour.Regular => ("REGULAR · nearby starts stay close", Green),
             Behaviour.Unstable => ("UNSTABLE PERIODIC ORBIT · errors grow exponentially", Gold),
+            Behaviour.Attractor => ("CHAOTIC ATTRACTOR · not gravity, for comparison", Violet),
             _ => ("CHAOTIC", Coral),
         };
         Line(label, _bold, color, 44);

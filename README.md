@@ -14,6 +14,8 @@ away. They are drawn as faint dots and trails.
 * In a **chaotic** one (Pythagorean problem, random triples) or an **unstable periodic orbit** (Lagrange triangle,
   Šuvakov–Dmitrašinović butterflies and moths) the gap grows exponentially, ×e every Lyapunov time, until the
   shadows fly off on their own paths.
+* The **Lorenz attractor** is there for comparison: chaos that is not gravity. Its shadows separate just as fast, but
+  they stay on the attractor's two wings (see below).
 
 The chart (bottom right) plots the shadows' separation on a log scale. Exponential growth is a straight line,
 and its slope matches the dashed line e^{λt}. Prediction counts as **lost** when the gap reaches 10 % of the
@@ -28,13 +30,14 @@ Predictability horizons measured from a 10⁻⁸ start (see `ThreeBody.Tests`):
 | Lagrange triangle | unstable | t ≈ 33 |
 | Pythagorean (3-4-5) | chaotic, the mass-3 star escapes at t ≈ 65 | t ≈ 62 |
 | Butterfly I | unstable periodic | t ≈ 181 |
+| Lorenz attractor (comparison) | chaotic, dissipative | t ≈ 35 |
 | Figure-eight, Sun–Earth–Moon | regular | still predictable |
 
 ## Scenarios
 
 Figure-eight (Chenciner–Montgomery), Lagrange triangle, Pythagorean problem (Burrau), the Šuvakov–Dmitrašinović orbits
-Butterfly I, Moth I, Yin-yang Ia, Dragonfly and Goggles, the real Sun, Earth and Moon, and random bound
-triples (Restart gives a new one).
+Butterfly I, Moth I, Yin-yang Ia, Dragonfly and Goggles, the real Sun, Earth and Moon, random bound
+triples (Restart gives a new one), and, for comparison, the Lorenz attractor.
 
 Everything on screen is the real Newtonian solution (in 3D; the view looks down on the orbital plane), not an
 animation, and no value is rounded or invented:
@@ -50,6 +53,8 @@ animation, and no value is rounded or invented:
   changing the published numbers only within their rounding; they now close to 10⁻¹⁰ or better (see `Scenarios.cs`
   and the tests).
 * Lagrange's triangle and Burrau's Pythagorean problem have exact starting values.
+* The **Lorenz system** uses Lorenz's own equations, parameters (σ = 10, ρ = 28, β = 8/3) and starting point (0, 1, 0)
+  from his 1963 paper (see below).
 * Even the intro's stars move along the integrated figure-eight in true time; only the camera zoom and the fades are
   animation.
 
@@ -61,9 +66,31 @@ animation, and no value is rounded or invented:
 * On the canvas: drag to pan, pinch or scroll-wheel to zoom, tap a body to follow it (the other paths are then drawn as seen from it), double-tap to reset the view.
   A star that leaves the view gets an arrow at the screen edge.
 
+## Lorenz comparison
+
+Chaos was first found in the three-body problem (Poincaré, around 1890). Lorenz found it again in 1963 in a model of
+convection, dx/dt = σ(y − x), dy/dt = x(ρ − z) − y, dz/dt = xy − βz (`ThreeBody.Core/LorenzSystem.cs`). The app runs
+it through the same experiment (shadows, separation chart, Benettin λ), so the two kinds of chaos can be compared
+directly:
+
+| | Three-body | Lorenz |
+|---|---|---|
+| Conserved | energy and phase-space volume (Liouville) | nothing: phase-space volume shrinks ×e every 0.073 time units (divergence −(σ + 1 + β)) |
+| Long run | no attractor: orbits wander, a star can escape | every path is drawn onto the same strange attractor |
+| Shadows after divergence | fly off on their own paths | scattered over the two wings, never leaving |
+| λ | 0.5–0.7 for the chaotic triples (finite-time) | ≈ 0.91 (the app measures ~0.88 by t = 500) |
+| HUD accuracy line | energy drift | phase-space contraction rate (no energy to check) |
+
+The dot is the state of the whole fluid, not a body, drawn side-on (x across, z up). It always uses Dormand–Prince:
+the symplectic integrator is made for systems that conserve energy. Its size for framing and the 10 % threshold is a
+round 25 (|x| reaches ~19, z runs ~3–46). The Butterfly I orbit is named for its shape, not for Lorenz's butterfly
+effect. `ThreeBody.Core` now has a small base class, `DynamicalSystem`, that both `NBodySystem` and `LorenzSystem`
+derive from; `Scenario.CreateBodies()` gives the N-body system and `Scenarios.Gravitational` leaves Lorenz out.
+
 ## Physics
 
-* Planar Newtonian gravity, G = 1, centre-of-mass frame (`ThreeBody.Core/NBodySystem.cs`).
+* Newtonian gravity in 3D, G = 1, centre-of-mass frame (`ThreeBody.Core/NBodySystem.cs`). The dimensionless systems
+  stay in a plane (z = 0 exactly); the Sun, Earth and Moon use the third dimension.
 * **Adaptive Dormand–Prince 5(4)** (default) with rtol 10⁻¹², atol 10⁻¹⁴. It gets through the Pythagorean
   problem's close encounters (down to ~4·10⁻⁴) with a relative energy error around 10⁻⁹. At 10⁻¹⁰ the outcome
   changes, which is itself a lesson in chaos.
@@ -78,11 +105,11 @@ animation, and no value is rounded or invented:
 
 | Project | What |
 |---|---|
-| `ThreeBody.Core` | Physics: system, integrators, scenarios, chaos experiment, Lyapunov estimator (plain `net10.0`) |
+| `ThreeBody.Core` | Physics: N-body and Lorenz systems, integrators, scenarios, chaos experiment, Lyapunov estimator (plain `net10.0`) |
 | `ThreeBody.Rendering` | SkiaSharp drawing shared by both apps: scene, camera, kosmilab intro (`IntroRenderer`) |
 | `ThreeBody` | MAUI app (iOS, Android, Mac Catalyst, Windows) |
 | `ThreeBody.TvOS` | Apple TV app (plain .NET for tvOS + SkiaSharp; not in the solution) |
-| `ThreeBody.Tests` | xUnit: conservation laws, periodic-orbit returns, Pythagorean escape, chaos/regularity |
+| `ThreeBody.Tests` | xUnit: conservation laws, periodic-orbit returns, Pythagorean escape, chaos/regularity, Lorenz attractor and λ |
 
 ## About page and readings
 
@@ -144,6 +171,6 @@ with "Apple Development" automatically. Windows (`net10.0-windows10.0.19041.0`) 
 ### Debug hooks
 
 DEBUG builds read `THREEBODY_*` environment variables (iOS simulator: `SIMCTL_CHILD_THREEBODY_*`):
-`SCENARIO=<id>` (figure8, lagrange, pythagorean, butterfly, moth, yinyang, dragonfly, goggles, sunearthmoon, random),
+`SCENARIO=<id>` (figure8, lagrange, pythagorean, butterfly, moth, yinyang, dragonfly, goggles, sunearthmoon, random, lorenz),
 `SEED=<n>`, `SPEED=<x>`, `SKIP=<t>` (run ahead to time t), `SETTINGS=1`, `PAUSED=1`, `NO_INTRO=1`,
 `CAPTURE=<seconds>` (save a page screenshot to the cache folder; the snapshot is blank on Mac Catalyst).

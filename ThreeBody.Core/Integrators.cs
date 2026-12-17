@@ -17,7 +17,7 @@ public interface IIntegrator
     /// Returns false if <paramref name="maxSteps"/> ran out before reaching it.
     /// A fixed-step integrator stops on its own time grid, at most one step short of <paramref name="tEnd"/>.
     /// </summary>
-    bool AdvanceTo(NBodySystem sys, double tEnd, int maxSteps, Action<NBodySystem>? onStep = null);
+    bool AdvanceTo(DynamicalSystem sys, double tEnd, int maxSteps, Action<DynamicalSystem>? onStep = null);
 
     /// <summary>Forget cached derivatives. Call after changing the state from outside.</summary>
     void Invalidate();
@@ -79,7 +79,7 @@ public sealed class DormandPrince45 : IIntegrator
         _k1Valid = false;
     }
 
-    public bool AdvanceTo(NBodySystem sys, double tEnd, int maxSteps, Action<NBodySystem>? onStep = null)
+    public bool AdvanceTo(DynamicalSystem sys, double tEnd, int maxSteps, Action<DynamicalSystem>? onStep = null)
     {
         var y = sys.State;
         int n = y.Length;
@@ -165,8 +165,10 @@ public sealed class Yoshida4 : IIntegrator
 
     public IIntegrator CloneSettings() => new Yoshida4(Step);
 
-    public bool AdvanceTo(NBodySystem sys, double tEnd, int maxSteps, Action<NBodySystem>? onStep = null)
+    public bool AdvanceTo(DynamicalSystem system, double tEnd, int maxSteps, Action<DynamicalSystem>? onStep = null)
     {
+        // A drift–kick scheme needs positions, velocities and forces; it is made for systems that conserve energy.
+        if (system is not NBodySystem sys) throw new NotSupportedException("The symplectic integrator works only for bodies under gravity.");
         int n = sys.Count;
         int dn = NBodySystem.Dim * n;
         if (_acc.Length != dn) _acc = new double[dn];

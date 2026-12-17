@@ -7,7 +7,7 @@ public class PhysicsTests(ITestOutputHelper output)
 {
     private static NBodySystem Run(string scenario, double t, IntegratorKind kind = IntegratorKind.DormandPrince, double step = 1e-3)
     {
-        var sys = Scenarios.Get(scenario).Create();
+        var sys = Scenarios.Get(scenario).CreateBodies();
         var integrator = Integrators.Create(kind, step);
         Assert.True(integrator.AdvanceTo(sys, t, int.MaxValue));
         return sys;
@@ -18,9 +18,9 @@ public class PhysicsTests(ITestOutputHelper output)
     [Fact]
     public void Every_scenario_starts_at_rest_in_the_centre_of_mass_frame()
     {
-        foreach (var s in Scenarios.All)
+        foreach (var s in Scenarios.Gravitational)
         {
-            var sys = s.Create(7);
+            var sys = s.CreateBodies(7);
             var (cx, cy, cz) = sys.CenterOfMass();
             var (px, py, pz) = sys.Momentum();
             Assert.True(Math.Abs(cx) + Math.Abs(cy) + Math.Abs(cz) < 1e-12, s.Id);
@@ -33,7 +33,7 @@ public class PhysicsTests(ITestOutputHelper output)
     public void Figure_eight_returns_to_its_start_after_one_period()
     {
         var s = Scenarios.Get("figure8");
-        var start = s.Create();
+        var start = s.CreateBodies();
         var end = Run("figure8", s.Period!.Value);
         double d = PositionDistance(start, end);
         output.WriteLine($"figure-8 return error {d:E2}");
@@ -50,7 +50,7 @@ public class PhysicsTests(ITestOutputHelper output)
     public void Suvakov_orbits_close_after_one_period(string id)
     {
         var s = Scenarios.Get(id);
-        var start = s.Create();
+        var start = s.CreateBodies();
         var end = Run(id, s.Period!.Value);
         double d = PositionDistance(start, end);
         output.WriteLine($"{id} return error {d:E2}");
@@ -62,7 +62,7 @@ public class PhysicsTests(ITestOutputHelper output)
     public void Lagrange_triangle_keeps_its_shape_for_one_turn()
     {
         var s = Scenarios.Get("lagrange");
-        var start = s.Create();
+        var start = s.CreateBodies();
         var end = Run("lagrange", s.Period!.Value);
         Assert.True(PositionDistance(start, end) < 1e-6);
     }
@@ -70,7 +70,7 @@ public class PhysicsTests(ITestOutputHelper output)
     [Fact]
     public void Adaptive_integrator_conserves_energy_and_angular_momentum_through_close_encounters()
     {
-        var start = Scenarios.Get("pythagorean").Create();
+        var start = Scenarios.Get("pythagorean").CreateBodies();
         var end = Run("pythagorean", 30);
         double dE = Math.Abs((end.Energy() - start.Energy()) / start.Energy());
         double dL = Math.Abs(end.AngularMomentum() - start.AngularMomentum());
@@ -82,7 +82,7 @@ public class PhysicsTests(ITestOutputHelper output)
     [Fact]
     public void Symplectic_integrator_keeps_energy_bounded_on_a_smooth_orbit()
     {
-        var start = Scenarios.Get("figure8").Create();
+        var start = Scenarios.Get("figure8").CreateBodies();
         var end = Run("figure8", 60, IntegratorKind.Yoshida, 1e-3);
         double dE = Math.Abs((end.Energy() - start.Energy()) / start.Energy());
         output.WriteLine($"yoshida figure-8 t=60: dE/E {dE:E2}");

@@ -8,6 +8,8 @@ public enum Behaviour
     Unstable,
     /// <summary>Chaotic from the start.</summary>
     Chaotic,
+    /// <summary>Chaotic, but dissipative: every path is pulled onto the same strange attractor (Lorenz). Not gravity.</summary>
+    Attractor,
 }
 
 /// <summary>A named set of initial conditions.</summary>
@@ -19,10 +21,17 @@ public sealed record Scenario(
     double Speed,
     double? Period,
     int PerturbedBody,
-    Func<int, NBodySystem> Factory)
+    Func<int, DynamicalSystem> Factory)
 {
     /// <summary>Builds the initial system. <paramref name="seed"/> only matters for random scenarios.</summary>
-    public NBodySystem Create(int seed = 0) => Factory(seed);
+    public DynamicalSystem Create(int seed = 0) => Factory(seed);
+
+    /// <summary>The initial system of a gravitational scenario (every one but the Lorenz comparison).</summary>
+    public NBodySystem CreateBodies(int seed = 0) =>
+        Create(seed) as NBodySystem ?? throw new InvalidOperationException($"{Id} is not a system of bodies.");
+
+    /// <summary>Bodies under gravity, as opposed to the Lorenz system shown for comparison.</summary>
+    public bool IsGravitational => Behaviour != Behaviour.Attractor;
 
     public bool IsRandom => Id == "random";
 
@@ -81,7 +90,18 @@ public static class Scenarios
             "Three random stars, bound together with no net momentum. Almost every such system is chaotic: watch the shadows peel away. Restart for a new one.",
             Behaviour.Chaotic, 1.0, null, 0,
             Random),
+
+        new("lorenz", "Lorenz attractor",
+            "For comparison, a different kind of chaos, and not gravity: Lorenz's 1963 model of convection in a fluid heated from below (σ = 10, ρ = 28, β = 8/3), starting where Lorenz did, at (0, 1, 0), and seen side-on (x across, z up). The dot is the state of the whole fluid, not a star. Its shadows separate as fast as in a chaotic triple (λ ≈ 0.91), but the system loses volume in phase space, so every path is pulled onto the same butterfly-shaped attractor: the shadows end up scattered over the wings, never flung away, and there is no energy to conserve.",
+            Behaviour.Attractor, 0.6, null, 0,
+            _ => new LorenzSystem(0, 1, 0))
+        {
+            Colors = [0xC59BFF],
+        },
     ];
+
+    /// <summary>The systems of bodies under gravity: everything except the Lorenz comparison.</summary>
+    public static IEnumerable<Scenario> Gravitational => All.Where(s => s.IsGravitational);
 
     public static Scenario Get(string id) =>
         All.FirstOrDefault(s => string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase)) ?? All[0];

@@ -56,7 +56,8 @@ public sealed class AboutPage : ContentPage
             "known to within ε is no longer useful after this. \"Still predictable\" means it hasn't happened yet.");
         Item("Energy drift",
             "Total energy should never change. The drift shows how far the computer's answer has strayed from that, which is a " +
-            "check on the accuracy of the calculation.");
+            "check on the accuracy of the calculation. The Lorenz system has no energy; instead the line shows how fast it " +
+            "squeezes every blob of starting states (by e every 0.073 time units), which is why it has an attractor.");
         Item("Chart",
             "Separation of the shadows over time on a logarithmic scale. Chaos appears as a straight rising line; the dashed line " +
             "is the 10 % limit, and the thin line is the growth λ predicts.");
@@ -78,7 +79,7 @@ public sealed class AboutPage : ContentPage
             "The method that advances the stars in time. Adaptive Runge–Kutta (Dormand–Prince 5(4), tolerance 10⁻¹²) takes " +
             "tiny steps during close passes and is the precise choice. Symplectic (Yoshida 4th order, fixed step 0.001) is " +
             "faster and keeps energy steady over long times, but it is less accurate when stars pass very close. " +
-            "Changing it restarts the run.");
+            "Changing it restarts the run. The Lorenz system always uses Runge–Kutta: symplectic methods are made for systems that conserve energy.");
         Item("Separation chart", "Shows or hides the chart.");
         Item("Shadow trails", "Draws the recent paths of the shadows, so you can see them peel away from the real stars.");
 
@@ -98,6 +99,7 @@ public sealed class AboutPage : ContentPage
             {
                 Behaviour.Regular => "regular",
                 Behaviour.Unstable => "unstable periodic",
+                Behaviour.Attractor => "chaotic attractor, for comparison",
                 _ => "chaotic",
             };
             Item($"{s.Name} ({kind})", s.Description);
@@ -113,6 +115,16 @@ public sealed class AboutPage : ContentPage
             "Burrau's Pythagorean problem (1913), the figure-eight of Chenciner and Montgomery (2000) and the orbits found by " +
             "Šuvakov and Dmitrašinović (2013). Published values are rounded (to 8 and 6 digits), which leaves the periodic " +
             "orbits slightly open, so they were refined within that rounding until each one closes to 10⁻¹⁰ or better.", k));
+
+        // ── Comparison
+        content.Add(Heading("Two kinds of chaos", k));
+        content.Add(Paragraph(
+            "Chaos was discovered in the three-body problem: Poincaré found it around 1890. Lorenz found it again in 1963 in a " +
+            "weather model, which gave us the \"butterfly effect\". Both blow small errors up exponentially, and the app measures " +
+            "them the same way. The difference is what happens next. Gravity keeps energy and phase-space volume, so the stars " +
+            "have nothing to settle onto: they wander, and a star can be thrown out for good. The Lorenz system loses volume, so " +
+            "every path is drawn onto the same strange attractor and the shadows, however far apart, stay on its two wings. " +
+            "(The Butterfly I orbit is named for its shape, not for Lorenz.)", k));
 
         // ── Privacy
         content.Add(Heading("Privacy", k));
