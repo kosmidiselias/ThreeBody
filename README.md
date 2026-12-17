@@ -74,6 +74,12 @@ fades are animation.
 | `ThreeBody.TvOS` | Apple TV app (plain .NET for tvOS + SkiaSharp; not in the solution) |
 | `ThreeBody.Tests` | xUnit: conservation laws, periodic-orbit returns, Pythagorean escape, chaos/regularity |
 
+## About page and readings
+
+Settings › About explains every reading and setting, lists the systems with their sources, and has a support
+button that opens this repository's GitHub issues. The ⓘ button shows or hides all the readings at the top (remembered
+between launches).
+
 ## Splash and intro
 
 The launch image (`ThreeBody/Resources/Splash/splash.svg`, written by `python3 tools/make_splash.py`) shows the

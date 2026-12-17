@@ -32,7 +32,9 @@ public partial class MainPage : ContentPage
         InitializeComponent();
         ApplyDebugHooks();
         LoadSettingsIntoUi();
+        // Phones have room for the readings but not the description; About lists every system's description.
         DescriptionLabel.IsVisible = DeviceInfo.Idiom != DeviceIdiom.Phone;
+        ApplyInfoVisibility();
         if (DeviceInfo.Idiom == DeviceIdiom.Desktop) EnlargeForDesktop();
         StartExperiment(newSeed: false);
         if (DebugHooks.Get("SKIP") is { } skip && double.TryParse(skip, System.Globalization.CultureInfo.InvariantCulture, out var t))
@@ -346,7 +348,21 @@ public partial class MainPage : ContentPage
         UpdateHud();
     }
 
-    private void OnToggleInfo(object? sender, EventArgs e) => DescriptionLabel.IsVisible = !DescriptionLabel.IsVisible;
+    private void OnToggleInfo(object? sender, EventArgs e)
+    {
+        _settings.ShowInfo = !_settings.ShowInfo;
+        _settings.Save();
+        ApplyInfoVisibility();
+    }
+
+    /// <summary>The ⓘ button shows or hides the whole block of readings at the top; dimmed while they are hidden.</summary>
+    private void ApplyInfoVisibility()
+    {
+        Hud.IsVisible = _settings.ShowInfo;
+        InfoButton.Opacity = _settings.ShowInfo ? 1 : 0.45;
+    }
+
+    private async void OnAbout(object? sender, EventArgs e) => await Navigation.PushModalAsync(new Pages.AboutPage());
 
     private void OnToggleSettings(object? sender, EventArgs e) => SettingsPanel.IsVisible = !SettingsPanel.IsVisible;
 

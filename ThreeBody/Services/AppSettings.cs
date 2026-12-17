@@ -14,6 +14,7 @@ public sealed class AppSettings
     public IntegratorKind Integrator { get; set; } = IntegratorKind.DormandPrince;
     public bool ShowChart { get; set; } = true;
     public bool ShowShadowTrails { get; set; } = true;
+    public bool ShowInfo { get; set; } = true;
 
     public static AppSettings Load()
     {
@@ -30,6 +31,7 @@ public sealed class AppSettings
             Integrator = Enum.TryParse<IntegratorKind>(p.Get(nameof(Integrator), d.Integrator.ToString()), out var k) ? k : d.Integrator,
             ShowChart = p.Get(nameof(ShowChart), d.ShowChart),
             ShowShadowTrails = p.Get(nameof(ShowShadowTrails), d.ShowShadowTrails),
+            ShowInfo = p.Get(nameof(ShowInfo), d.ShowInfo),
         };
     }
 
@@ -45,5 +47,6 @@ public sealed class AppSettings
         p.Set(nameof(Integrator), Integrator.ToString());
         p.Set(nameof(ShowChart), ShowChart);
         p.Set(nameof(ShowShadowTrails), ShowShadowTrails);
+        p.Set(nameof(ShowInfo), ShowInfo);
     }
 }

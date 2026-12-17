@@ -45,9 +45,10 @@
                 StrokeShape="RoundRectangle 14">
             <ScrollView MaximumHeightRequest="520">
                 <VerticalStackLayout Spacing="4">
-                    <Grid ColumnDefinitions="*,Auto">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                         <Label Text="Settings" FontFamily="OpenSansSemibold" FontSize="17" VerticalOptions="Center" />
-                        <Button Grid.Column="1" Text="Done" Clicked="OnCloseSettings" Padding="14,4" MinimumHeightRequest="34" />
+                        <Button Grid.Column="1" Text="About" Clicked="OnAbout" Padding="14,4" MinimumHeightRequest="34" />
+                        <Button Grid.Column="2" Text="Done" Clicked="OnCloseSettings" Padding="14,4" MinimumHeightRequest="34" />
                     </Grid>
 
                     <Label x:Name="ShadowsLabel" Margin="0,8,0,0" />
@@ -80,7 +81,7 @@
                     </Grid>
 
                     <Label Style="{StaticResource Caption}" Margin="0,8,0,0" LineHeight="1.15"
-                           Text="Shadows are copies of the system whose first star starts ε away. Changing shadows, ε or the integrator restarts the run. Drag to pan, pinch or scroll to zoom, tap a star to follow it, double-tap to reset the view." />
+                           Text="Changing shadows, ε or the integrator restarts the run. About explains every setting and reading." />
                 </VerticalStackLayout>
             </ScrollView>
         </Border>
@@ -94,7 +95,7 @@
               SafeAreaEdges="Container">
             <Button x:Name="ScenarioButton" Grid.Column="0" Clicked="OnPickScenario"
                     FontSize="14" LineBreakMode="TailTruncation" HorizontalOptions="Fill" />
-            <ImageButton x:Name="InfoButton" Grid.Column="1" Source="ic_info.png" Clicked="OnToggleInfo" SemanticProperties.Description="About this scenario" />
+            <ImageButton x:Name="InfoButton" Grid.Column="1" Source="ic_info.png" Clicked="OnToggleInfo" SemanticProperties.Description="Show or hide the readings" />
             <ImageButton x:Name="SlowerButton" Grid.Column="2" Source="ic_slower.png" Clicked="OnSlower" SemanticProperties.Description="Slower" />
             <ImageButton x:Name="PlayButton" Grid.Column="3" Source="ic_pause.png" Clicked="OnPlayPause" SemanticProperties.Description="Play or pause" />
             <ImageButton x:Name="FasterButton" Grid.Column="4" Source="ic_faster.png" Clicked="OnFaster" SemanticProperties.Description="Faster" />
