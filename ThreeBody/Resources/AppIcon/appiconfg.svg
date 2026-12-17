@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="456" height="456" viewBox="0 0 456 456">
+  <defs>
+    <radialGradient id="g1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.35" stop-color="#FF6B6B"/><stop offset="1" stop-color="#FF6B6B" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g2"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.35" stop-color="#4DD9FF"/><stop offset="1" stop-color="#4DD9FF" stop-opacity="0"/></radialGradient>
+    <radialGradient id="g3"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.35" stop-color="#FFD166"/><stop offset="1" stop-color="#FFD166" stop-opacity="0"/></radialGradient>
+  </defs>
+  <!-- figure-eight orbit -->
+  <path d="M228 228 C278 152 372 152 372 228 C372 304 278 304 228 228 C178 152 84 152 84 228 C84 304 178 304 228 228 Z"
+        fill="none" stroke="#8FA3D6" stroke-opacity="0.55" stroke-width="7"/>
+  <circle cx="228" cy="228" r="34" fill="url(#g1)"/>
+  <circle cx="335" cy="173" r="34" fill="url(#g2)"/>
+  <circle cx="121" cy="283" r="34" fill="url(#g3)"/>
+</svg>

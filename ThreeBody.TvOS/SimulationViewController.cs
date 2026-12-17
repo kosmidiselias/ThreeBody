@@ -1,0 +1,76 @@
+using Foundation;
+using UIKit;
+
+namespace ThreeBody.TvOS;
+
+/// <summary>
+/// Hosts the simulator and the intro, and maps the Siri Remote:
+/// swipe or press left/right = previous/next system, up/down = faster/slower,
+/// click = restart (a new random triple), play/pause = pause. Menu leaves the app as usual.
+/// </summary>
+public sealed class SimulationViewController : UIViewController
+{
+    private SimulationView _sim = null!;
+    private IntroView? _intro;
+
+    public override void LoadView()
+    {
+        var bounds = UIScreen.MainScreen.Bounds;
+        View = new UIView(bounds) { BackgroundColor = UIColor.FromRGB(0x05, 0x07, 0x0D) };
+        _sim = new SimulationView(bounds) { AutoresizingMask = UIViewAutoresizing.FlexibleDimensions };
+        View.AddSubview(_sim);
+        _intro = new IntroView(bounds) { AutoresizingMask = UIViewAutoresizing.FlexibleDimensions };
+        _intro.Finished += OnIntroFinished;
+        View.AddSubview(_intro);
+
+        foreach (var (dir, act) in new (UISwipeGestureRecognizerDirection, Action)[]
+                 {
+                     (UISwipeGestureRecognizerDirection.Left, () => _sim.NextScenario(-1)),
+                     (UISwipeGestureRecognizerDirection.Right, () => _sim.NextScenario(+1)),
+                     (UISwipeGestureRecognizerDirection.Up, () => _sim.ChangeSpeed(1.5)),
+                     (UISwipeGestureRecognizerDirection.Down, () => _sim.ChangeSpeed(1 / 1.5)),
+                 })
+        {
+            View.AddGestureRecognizer(new UISwipeGestureRecognizer(() => { if (_intro is null) act(); }) { Direction = dir });
+        }
+    }
+
+    public override void ViewDidAppear(bool animated)
+    {
+        base.ViewDidAppear(animated);
+        if (_intro is not null) _intro.Start();
+        else _sim.Start();
+    }
+
+    private void OnIntroFinished()
+    {
+        _intro?.RemoveFromSuperview();
+        _intro?.Dispose();
+        _intro = null;
+        _sim.Start();
+    }
+
+    public override void PressesBegan(NSSet<UIPress> presses, UIPressesEvent evt)
+    {
+        bool handled = false;
+        foreach (var press in presses)
+        {
+            if (_intro is not null)
+            {
+                // Any button but Menu skips the intro.
+                if (press.Type != UIPressType.Menu) { _intro.Skip(); handled = true; }
+                continue;
+            }
+            switch (press.Type)
+            {
+                case UIPressType.LeftArrow: _sim.NextScenario(-1); handled = true; break;
+                case UIPressType.RightArrow: _sim.NextScenario(+1); handled = true; break;
+                case UIPressType.UpArrow: _sim.ChangeSpeed(1.5); handled = true; break;
+                case UIPressType.DownArrow: _sim.ChangeSpeed(1 / 1.5); handled = true; break;
+                case UIPressType.Select: _sim.Restart(newSeed: true); handled = true; break;
+                case UIPressType.PlayPause: _sim.TogglePause(); handled = true; break;
+            }
+        }
+        if (!handled) base.PressesBegan(presses, evt);
+    }
+}

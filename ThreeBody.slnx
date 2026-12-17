@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="ThreeBody.Core/ThreeBody.Core.csproj" />
+  <Project Path="ThreeBody.Rendering/ThreeBody.Rendering.csproj" />
+  <Project Path="ThreeBody.Tests/ThreeBody.Tests.csproj" />
+  <Project Path="ThreeBody/ThreeBody.csproj" />
+</Solution>

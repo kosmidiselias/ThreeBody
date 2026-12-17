@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- SkiaSharp drawing shared by the MAUI app (phone, tablet, desktop) and the Apple TV app. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="4.155.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ThreeBody.Core\ThreeBody.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The kosmilab signature for the intro: outlines, because the devices don't have its font. -->
+    <EmbeddedResource Include="..\art\signature.svg" LogicalName="signature.svg" />
+  </ItemGroup>
+
+</Project>

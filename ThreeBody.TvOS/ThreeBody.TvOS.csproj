@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Apple TV app (MAUI can't target tvOS, so this is plain .NET for tvOS + SkiaSharp).
+    Shares the physics (ThreeBody.Core) and the drawing (ThreeBody.Rendering) with the MAUI app.
+    Install on a paired Apple TV with tools/install-tv.sh.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-tvos</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <ApplicationTitle>Three-Body Chaos</ApplicationTitle>
+    <ApplicationId>com.kosmilab.threebody.tv</ApplicationId>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <!-- Layered (parallax) home-screen icon and Top Shelf images, made by tools/ArtGen. -->
+    <AppIcon>App Icon &amp; Top Shelf Image</AppIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SkiaSharp.Views" Version="4.155.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ThreeBody.Core\ThreeBody.Core.csproj" />
+    <ProjectReference Include="..\ThreeBody.Rendering\ThreeBody.Rendering.csproj" />
+  </ItemGroup>
+
+</Project>

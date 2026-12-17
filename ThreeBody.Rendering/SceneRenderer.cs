@@ -1,0 +1,310 @@
+using SkiaSharp;
+using ThreeBody.Core;
+
+namespace ThreeBody.Rendering;
+
+public sealed class RenderOptions
+{
+    /// <summary>How many trail points of the main system to draw.</summary>
+    public int TrailPoints { get; set; } = 2500;
+    public bool ShowShadowTrails { get; set; } = true;
+    public bool ShowChart { get; set; } = true;
+    /// <summary>Canvas pixels per device-independent unit.</summary>
+    public float Density { get; set; } = 1;
+    /// <summary>Extra scale for the chart (larger on desktops).</summary>
+    public float UiScale { get; set; } = 1;
+}
+
+/// <summary>Draws the stars, trails, shadows and the separation chart with SkiaSharp.</summary>
+public sealed class SceneRenderer : IDisposable
+{
+    public static readonly SKColor[] BodyColors =
+    [
+        new(0xFF, 0x6B, 0x6B), // coral
+        new(0x4D, 0xD9, 0xFF), // cyan
+        new(0xFF, 0xD1, 0x66), // gold
+        new(0xB3, 0x88, 0xFF),
+        new(0x69, 0xF0, 0xAE),
+    ];
+
+    private static readonly SKColor Background = new(0x05, 0x07, 0x0D);
+    private static readonly SKColor ChartLine = new(0x4D, 0xD9, 0xFF);
+    private static readonly SKColor Danger = new(0xFF, 0x6B, 0x6B);
+    private static readonly SKColor Muted = new(0x9A, 0xA6, 0xC8);
+
+    private readonly (float X, float Y, float Size, byte Alpha)[] _stars;
+    private readonly SKPaint _stroke = new() { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeCap = SKStrokeCap.Round, StrokeJoin = SKStrokeJoin.Round };
+    private readonly SKPaint _fill = new() { IsAntialias = true, Style = SKPaintStyle.Fill };
+    private readonly SKPaint _glow = new() { IsAntialias = true, Style = SKPaintStyle.Fill, BlendMode = SKBlendMode.Plus };
+    private readonly SKPaint _text = new() { IsAntialias = true, Color = Muted };
+    private readonly SKFont _font = new() { Subpixel = true };
+    private readonly SKPathBuilder _pb = new();
+
+    public SceneRenderer()
+    {
+        var rng = new Random(42);
+        _stars = new (float, float, float, byte)[260];
+        for (int i = 0; i < _stars.Length; i++)
+            _stars[i] = ((float)rng.NextDouble(), (float)rng.NextDouble(), 0.4f + 1.1f * (float)Math.Pow(rng.NextDouble(), 3), (byte)(30 + rng.Next(130)));
+    }
+
+    public static SKColor ColorOf(int body) => BodyColors[body % BodyColors.Length];
+
+    /// <summary>Radius in device-independent units: grows with the cube root of mass (constant density).</summary>
+    public static float BodyRadius(NBodySystem sys, int i)
+    {
+        double max = sys.Masses.Max();
+        return (float)(3.5 + 5.5 * Math.Cbrt(sys.Masses[i] / max));
+    }
+
+    public void Draw(SKCanvas canvas, int width, int height, ChaosExperiment exp, Camera camera, RenderOptions opt)
+    {
+        float d = opt.Density;
+        canvas.Clear(Background);
+        DrawStars(canvas, width, height, d);
+
+        float scale = camera.Scale(width, height);
+        SKPoint Map(double x, double y) => camera.ToScreen(x, y, width, height, scale);
+
+        // Shadows first, faint, underneath the main system.
+        int shadowTrail = Math.Min(opt.TrailPoints / 4, 600);
+        foreach (var shadow in exp.Shadows)
+        {
+            var sys = shadow.System;
+            for (int i = 0; i < sys.Count; i++)
+            {
+                var c = ColorOf(i);
+                var head = Map(sys.State[2 * i], sys.State[2 * i + 1]);
+                if (opt.ShowShadowTrails && shadowTrail > 1)
+                    DrawTrail(canvas, shadow.Trails[i], shadowTrail, c, 1.0f * d, 70, head, Map, chunks: 6);
+                _fill.Color = c.WithAlpha(150);
+                canvas.DrawCircle(head, Math.Max(1.6f, BodyRadius(sys, i) * 0.45f) * d, _fill);
+            }
+        }
+
+        var primary = exp.Primary.System;
+        var heads = new SKPoint[primary.Count];
+        for (int i = 0; i < primary.Count; i++)
+        {
+            heads[i] = Map(primary.State[2 * i], primary.State[2 * i + 1]);
+            if (opt.TrailPoints > 1)
+                DrawTrail(canvas, exp.Primary.Trails[i], opt.TrailPoints, ColorOf(i), 2.0f * d, 230, heads[i], Map, chunks: 24);
+        }
+
+        for (int i = 0; i < primary.Count; i++)
+            DrawBody(canvas, heads[i], BodyRadius(primary, i) * d, ColorOf(i), camera.FollowBody == i, d);
+
+        DrawOffscreenArrows(canvas, width, height, heads, d);
+
+        if (opt.ShowChart && exp.Shadows.Count > 0)
+            DrawChart(canvas, width, height, exp, d * opt.UiScale);
+    }
+
+    private void DrawStars(SKCanvas canvas, int width, int height, float d)
+    {
+        foreach (var (x, y, size, alpha) in _stars)
+        {
+            _fill.Color = new SKColor(0xD8, 0xE2, 0xFF, alpha);
+            canvas.DrawCircle(x * width, y * height, size * d, _fill);
+        }
+    }
+
+    /// <summary>Trail that fades from transparent (oldest) to <paramref name="maxAlpha"/> (newest), ending at the body.</summary>
+    private void DrawTrail(SKCanvas canvas, Trail trail, int maxPoints, SKColor color, float strokeWidth, byte maxAlpha,
+        SKPoint head, Func<double, double, SKPoint> map, int chunks)
+    {
+        int count = Math.Min(trail.Count, maxPoints);
+        if (count < 1) return;
+        int first = trail.Count - count;
+        int per = Math.Max(1, (int)Math.Ceiling(count / (double)chunks));
+        _stroke.StrokeWidth = strokeWidth;
+        int k = 0;
+        int nChunks = (int)Math.Ceiling(count / (double)per);
+        for (int from = first; from < trail.Count; from += per, k++)
+        {
+            int to = Math.Min(from + per, trail.Count - 1); // overlap by one point so chunks join
+            bool last = from + per >= trail.Count;
+            _pb.Reset();
+            var (x0, y0) = trail[from];
+            _pb.MoveTo(map(x0, y0));
+            for (int i = from + 1; i <= to; i++)
+            {
+                var (x, y) = trail[i];
+                _pb.LineTo(map(x, y));
+            }
+            if (last) _pb.LineTo(head);
+            float f = (k + 1) / (float)nChunks;
+            _stroke.Color = color.WithAlpha((byte)(maxAlpha * f * f));
+            DrawBuilt(canvas, _stroke);
+        }
+    }
+
+    private void DrawBody(SKCanvas canvas, SKPoint p, float r, SKColor color, bool followed, float d)
+    {
+        using (var glow = SKShader.CreateRadialGradient(p, r * 4.5f,
+                   [color.WithAlpha(120), color.WithAlpha(35), color.WithAlpha(0)], [0, 0.35f, 1], SKShaderTileMode.Clamp))
+        {
+            _glow.Shader = glow;
+            canvas.DrawCircle(p, r * 4.5f, _glow);
+            _glow.Shader = null;
+        }
+        using (var core = SKShader.CreateRadialGradient(new SKPoint(p.X - r * 0.25f, p.Y - r * 0.25f), r * 1.1f,
+                   [SKColors.White, color, color.WithAlpha(230)], [0, 0.55f, 1], SKShaderTileMode.Clamp))
+        {
+            _fill.Shader = core;
+            canvas.DrawCircle(p, r, _fill);
+            _fill.Shader = null;
+        }
+        if (followed)
+        {
+            _stroke.StrokeWidth = 1.5f * d;
+            _stroke.Color = SKColors.White.WithAlpha(160);
+            canvas.DrawCircle(p, r + 6 * d, _stroke);
+        }
+    }
+
+    /// <summary>Bodies outside the view get a small arrow at the edge pointing to them.</summary>
+    private void DrawOffscreenArrows(SKCanvas canvas, int width, int height, SKPoint[] heads, float d)
+    {
+        float m = 16 * d;
+        var rect = new SKRect(m, m, width - m, height - m);
+        var c = new SKPoint(width / 2f, height / 2f);
+        for (int i = 0; i < heads.Length; i++)
+        {
+            var p = heads[i];
+            if (rect.Contains(p)) continue;
+            float dx = p.X - c.X, dy = p.Y - c.Y;
+            float t = Math.Min(
+                dx == 0 ? float.MaxValue : (dx > 0 ? rect.Right - c.X : rect.Left - c.X) / dx,
+                dy == 0 ? float.MaxValue : (dy > 0 ? rect.Bottom - c.Y : rect.Top - c.Y) / dy);
+            var e = new SKPoint(c.X + dx * t, c.Y + dy * t);
+            float len = MathF.Sqrt(dx * dx + dy * dy);
+            float ux = dx / len, uy = dy / len;
+            float s = 9 * d;
+            _pb.Reset();
+            _pb.MoveTo(e.X + ux * s, e.Y + uy * s);
+            _pb.LineTo(e.X - ux * s - uy * s * 0.7f, e.Y - uy * s + ux * s * 0.7f);
+            _pb.LineTo(e.X - ux * s + uy * s * 0.7f, e.Y - uy * s - ux * s * 0.7f);
+            _pb.Close();
+            _fill.Color = ColorOf(i);
+            DrawBuilt(canvas, _fill);
+        }
+    }
+
+    /// <summary>log₁₀ of the shadows' separation against time, with the prediction threshold and e^{λt}.</summary>
+    private void DrawChart(SKCanvas canvas, int width, int height, ChaosExperiment exp, float d)
+    {
+        float cw = Math.Clamp(width * 0.42f, 170 * d, 340 * d);
+        float ch = cw * 0.48f;
+        float m = 12 * d;
+        var box = new SKRect(width - m - cw, height - m - ch, width - m, height - m);
+
+        _fill.Color = new SKColor(0x0B, 0x12, 0x22, 215);
+        canvas.DrawRoundRect(box, 10 * d, 10 * d, _fill);
+        _stroke.StrokeWidth = 1 * d;
+        _stroke.Color = new SKColor(0x2A, 0x36, 0x56);
+        canvas.DrawRoundRect(box, 10 * d, 10 * d, _stroke);
+
+        _font.Size = 10.5f * d;
+        _text.Color = Muted;
+        canvas.DrawText("shadow separation (log scale)", box.Left + 10 * d, box.Top + 15 * d, SKTextAlign.Left, _font, _text);
+
+        var plot = new SKRect(box.Left + 34 * d, box.Top + 24 * d, box.Right - 10 * d, box.Bottom - 18 * d);
+        double yMin = Math.Floor(Math.Log10(exp.Settings.Epsilon)) - 1;
+        double yMax = Math.Ceiling(Math.Log10(exp.InitialExtent)) + 1;
+        double tMax = NiceCeiling(Math.Max(exp.Time, 5) * 1.05);
+
+        float X(double t) => plot.Left + (float)(t / tMax) * plot.Width;
+        float Y(double v) => plot.Bottom - (float)((Math.Clamp(v, yMin, yMax) - yMin) / (yMax - yMin)) * plot.Height;
+
+        // Decade grid with labels
+        int stepDec = Math.Max(1, (int)Math.Ceiling((yMax - yMin) / 3.0)); // about three labels
+        _font.Size = 9 * d;
+        for (int e = (int)Math.Ceiling(yMin); e <= yMax; e++)
+        {
+            if ((e - (int)yMax) % stepDec != 0) continue;
+            float y = Y(e);
+            _stroke.Color = new SKColor(0x2A, 0x36, 0x56, 160);
+            _stroke.StrokeWidth = 1;
+            canvas.DrawLine(plot.Left, y, plot.Right, y, _stroke);
+            canvas.DrawText(e == 0 ? "1" : $"1e{e}", plot.Left - 4 * d, y + 3 * d, SKTextAlign.Right, _font, _text);
+        }
+        canvas.DrawText("0", plot.Left, box.Bottom - 6 * d, SKTextAlign.Left, _font, _text);
+        canvas.DrawText($"t = {tMax:0.#}", plot.Right, box.Bottom - 6 * d, SKTextAlign.Right, _font, _text);
+
+        // Prediction threshold
+        float yt = Y(Math.Log10(exp.Threshold));
+        using (var dash = SKPathEffect.CreateDash([5 * d, 4 * d], 0))
+        {
+            _stroke.PathEffect = dash;
+            _stroke.Color = Danger.WithAlpha(190);
+            _stroke.StrokeWidth = 1.2f * d;
+            canvas.DrawLine(plot.Left, yt, plot.Right, yt, _stroke);
+
+            // Exponential growth predicted by the Lyapunov exponent: log10 d = log10 ε + λ t / ln 10
+            double lambda = exp.Lyapunov.Exponent;
+            if (lambda > 1e-3)
+            {
+                double y0 = Math.Log10(exp.Settings.Epsilon);
+                double tHit = Math.Min(tMax, (yMax - y0) * Math.Log(10) / lambda);
+                _stroke.Color = SKColors.White.WithAlpha(70);
+                canvas.DrawLine(X(0), Y(y0), X(tHit), Y(y0 + lambda * tHit / Math.Log(10)), _stroke);
+            }
+            _stroke.PathEffect = null;
+        }
+        _text.Color = Danger.WithAlpha(220);
+        canvas.DrawText("prediction lost", plot.Right, yt - 4 * d, SKTextAlign.Right, _font, _text);
+        _text.Color = Muted;
+
+        if (exp.DivergenceTime is double td)
+        {
+            _stroke.Color = Danger.WithAlpha(120);
+            _stroke.StrokeWidth = 1 * d;
+            canvas.DrawLine(X(td), plot.Top, X(td), plot.Bottom, _stroke);
+        }
+
+        // The measured curve
+        var h = exp.History;
+        if (h.Count > 1)
+        {
+            _pb.Reset();
+            _pb.MoveTo(X(h[0].T), Y(h[0].Log10Sep));
+            int stride = Math.Max(1, h.Count / (int)Math.Max(plot.Width / d, 50));
+            for (int i = stride; i < h.Count; i += stride) _pb.LineTo(X(h[i].T), Y(h[i].Log10Sep));
+            _pb.LineTo(X(h[^1].T), Y(h[^1].Log10Sep));
+            _stroke.Color = ChartLine;
+            _stroke.StrokeWidth = 1.8f * d;
+            canvas.Save();
+            canvas.ClipRect(plot);
+            DrawBuilt(canvas, _stroke);
+            canvas.Restore();
+            _fill.Color = ChartLine;
+            canvas.DrawCircle(X(h[^1].T), Y(h[^1].Log10Sep), 2.6f * d, _fill);
+        }
+    }
+
+    /// <summary>Draws the path built so far and empties the builder.</summary>
+    private void DrawBuilt(SKCanvas canvas, SKPaint paint)
+    {
+        using var path = _pb.Detach();
+        canvas.DrawPath(path, paint);
+    }
+
+    private static double NiceCeiling(double v)
+    {
+        double p = Math.Pow(10, Math.Floor(Math.Log10(v)));
+        foreach (var m in new[] { 1, 2, 2.5, 5, 10 })
+            if (m * p >= v) return m * p;
+        return 10 * p;
+    }
+
+    public void Dispose()
+    {
+        _stroke.Dispose();
+        _fill.Dispose();
+        _glow.Dispose();
+        _text.Dispose();
+        _font.Dispose();
+        _pb.Dispose();
+    }
+}
