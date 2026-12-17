@@ -38,7 +38,7 @@ public sealed class ChaosExperiment
         InitialAngularMomentum = initial.AngularMomentum();
         double spacing = InitialExtent * 0.002;
 
-        Primary = new Simulation(initial.Clone(), NewIntegrator(), settings.TrailCapacity, spacing);
+        Primary = new Simulation(initial.Clone(), NewIntegrator(), settings.TrailCapacity, spacing, settings.TrailCapacity);
 
         int body = Math.Clamp(scenario.PerturbedBody, 0, initial.Count - 1);
         for (int k = 0; k < settings.Shadows; k++)
@@ -46,8 +46,8 @@ public sealed class ChaosExperiment
             // Fan the perturbations out evenly in direction, all with the same size ε.
             double a = 2 * Math.PI * k / settings.Shadows + 0.3;
             var copy = initial.Clone();
-            copy.State[2 * body] += settings.Epsilon * Math.Cos(a);
-            copy.State[2 * body + 1] += settings.Epsilon * Math.Sin(a);
+            copy.State[NBodySystem.Dim * body] += settings.Epsilon * Math.Cos(a);
+            copy.State[NBodySystem.Dim * body + 1] += settings.Epsilon * Math.Sin(a);
             Shadows.Add(new Simulation(copy, NewIntegrator(), settings.ShadowTrailCapacity, spacing * 2));
         }
 
@@ -156,7 +156,7 @@ public sealed class LyapunovEstimator
     public LyapunovEstimator(NBodySystem reference, IIntegrator integrator, int perturbedBody)
     {
         _twin = reference.Clone();
-        _twin.State[2 * perturbedBody] += D0;
+        _twin.State[NBodySystem.Dim * perturbedBody] += D0;
         _integrator = integrator;
     }
 

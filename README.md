@@ -10,7 +10,7 @@ simulates the gravitational three-body problem and makes its chaos visible. By k
 Next to the main system the app runs **shadows**: copies whose first star starts a tiny distance ε (default 10⁻⁸)
 away. They are drawn as faint dots and trails.
 
-* In a **regular** system (figure-eight, star–planet–moon) the shadows stay on top of the main stars.
+* In a **regular** system (figure-eight, Sun–Earth–Moon) the shadows stay on top of the main stars.
 * In a **chaotic** one (Pythagorean problem, random triples) or an **unstable periodic orbit** (Lagrange triangle,
   Šuvakov–Dmitrašinović butterflies and moths) the gap grows exponentially, ×e every Lyapunov time, until the
   shadows fly off on their own paths.
@@ -28,27 +28,37 @@ Predictability horizons measured from a 10⁻⁸ start (see `ThreeBody.Tests`):
 | Lagrange triangle | unstable | t ≈ 33 |
 | Pythagorean (3-4-5) | chaotic, the mass-3 star escapes at t ≈ 65 | t ≈ 62 |
 | Butterfly I | unstable periodic | t ≈ 181 |
-| Figure-eight, star–planet–moon | regular | still predictable |
+| Figure-eight, Sun–Earth–Moon | regular | still predictable |
 
 ## Scenarios
 
 Figure-eight (Chenciner–Montgomery), Lagrange triangle, Pythagorean problem (Burrau), the Šuvakov–Dmitrašinović orbits
-Butterfly I, Moth I, Yin-yang Ia, Dragonfly and Goggles, a hierarchical star–planet–moon system, and random bound
+Butterfly I, Moth I, Yin-yang Ia, Dragonfly and Goggles, the real Sun, Earth and Moon, and random bound
 triples (Restart gives a new one).
 
-Everything on screen is the real Newtonian solution, not an animation. The initial conditions are the published
-ones. The Šuvakov–Dmitrašinović velocities are printed to 6 digits, which closes their orbits only to ~10⁻³, so they
-were refined by Newton shooting (find p₁, p₂, T with state(T) = state(0)). The refined values differ from the
-paper's by at most 5·10⁻⁷, inside its rounding, and the orbits now close to ~10⁻¹⁰ (see `Scenarios.cs` and the
-tests). Even the intro's stars move along the integrated figure-eight in true time; only the camera zoom and the
-fades are animation.
+Everything on screen is the real Newtonian solution (in 3D; the view looks down on the orbital plane), not an
+animation, and no value is rounded or invented:
+
+* **Sun, Earth and Moon** start from NASA JPL Horizons state vectors at J2000.0 (DE441, ecliptic J2000) with JPL's GM
+  values, all copied unrounded into `ThreeBody.Core/SolarSystem.cs`. Units: au, solar masses and τ = 1/√(GM☉) ≈ 58.13 days
+  (so G = 1); readouts show days, years and km. `SolarSystemTests` compare the simulation with JPL: after 10 years the
+  Earth–Moon distance agrees to under 1 km. Earth itself drifts (6,700 km after a year, 60,000 km after ten) because
+  the other planets are left out. Perihelion and aphelion (0.9833 / 1.0167 au), the Moon's 357,000–406,000 km range and
+  its 5° tilt all come out of the integration.
+* The **figure-eight** and the **Šuvakov–Dmitrašinović** orbits are published to 8 and 6 digits, which closes them only
+  to ~10⁻⁷ and ~10⁻³. They were refined by Newton shooting (find the velocities and period T with state(T) = state(0)),
+  changing the published numbers only within their rounding; they now close to 10⁻¹⁰ or better (see `Scenarios.cs`
+  and the tests).
+* Lagrange's triangle and Burrau's Pythagorean problem have exact starting values.
+* Even the intro's stars move along the integrated figure-eight in true time; only the camera zoom and the fades are
+  animation.
 
 ## Controls
 
 * **Scenario button**: pick a system. **Restart**: run it again (a new random triple, if that is selected).
 * **Play/pause**, **slower/faster** (on phones the speed is in Settings).
 * **Settings**: number of shadows (0–24), ε (10⁻¹⁴…10⁻²), speed, trail length, integrator, chart and shadow trails.
-* On the canvas: drag to pan, pinch or scroll-wheel to zoom, tap a star to follow it, double-tap to reset the view.
+* On the canvas: drag to pan, pinch or scroll-wheel to zoom, tap a body to follow it (the other paths are then drawn as seen from it), double-tap to reset the view.
   A star that leaves the view gets an arrow at the screen edge.
 
 ## Physics
@@ -134,6 +144,6 @@ with "Apple Development" automatically. Windows (`net10.0-windows10.0.19041.0`) 
 ### Debug hooks
 
 DEBUG builds read `THREEBODY_*` environment variables (iOS simulator: `SIMCTL_CHILD_THREEBODY_*`):
-`SCENARIO=<id>` (figure8, lagrange, pythagorean, butterfly, moth, yinyang, dragonfly, goggles, hierarchical, random),
+`SCENARIO=<id>` (figure8, lagrange, pythagorean, butterfly, moth, yinyang, dragonfly, goggles, sunearthmoon, random),
 `SEED=<n>`, `SPEED=<x>`, `SKIP=<t>` (run ahead to time t), `SETTINGS=1`, `PAUSED=1`, `NO_INTRO=1`,
 `CAPTURE=<seconds>` (save a page screenshot to the cache folder; the snapshot is blank on Mac Catalyst).

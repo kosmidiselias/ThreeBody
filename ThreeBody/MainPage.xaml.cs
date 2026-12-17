@@ -159,18 +159,22 @@ public partial class MainPage : ContentPage
     {
         var exp = _exp;
         string slow = exp.KeepingUp ? "" : "  · close encounter, slow motion";
-        TimeLabel.Text = $"t = {exp.Time:0.00}    speed ×{_settings.Speed:0.##}{(_running ? "" : "  · paused")}{slow}";
-        if (exp.Scenario.Period is double p)
-            TimeLabel.Text += $"    period {p:0.##}";
+        var sc = exp.Scenario;
+        string speed = sc.Units is not null
+            ? Readout.Pace(sc, _settings.Speed * sc.Speed)
+            : $"speed ×{_settings.Speed:0.##}";
+        TimeLabel.Text = $"t = {Readout.Time(sc, exp.Time)}    {speed}{(_running ? "" : "  · paused")}{slow}";
+        if (sc.Period is double p)
+            TimeLabel.Text += $"    period {Readout.Time(sc, p)}";
 
         double lambda = exp.Lyapunov.Exponent;
         // The running average needs time to settle; early values mostly reflect the first orbit's shape.
         LyapunovLabel.Text = exp.Time < 0.5
             ? "Lyapunov exponent λ: measuring…"
             : exp.Time < 15
-                ? $"Lyapunov exponent λ ≈ {lambda:0.00}   (still settling…)"
-                : $"Lyapunov exponent λ ≈ {lambda:0.000}" +
-                  (double.IsInfinity(exp.Lyapunov.LyapunovTime) ? "" : $"   (errors ×e every {exp.Lyapunov.LyapunovTime:0.0})");
+                ? $"Lyapunov exponent λ ≈ {Readout.Rate(sc, lambda, "0.00")}   (still settling…)"
+                : $"Lyapunov exponent λ ≈ {Readout.Rate(sc, lambda, "0.000")}" +
+                  (double.IsInfinity(exp.Lyapunov.LyapunovTime) ? "" : $"   (errors ×e every {Readout.Time(sc, exp.Lyapunov.LyapunovTime)})");
 
         if (exp.Shadows.Count == 0)
         {
@@ -179,10 +183,10 @@ public partial class MainPage : ContentPage
         }
         else
         {
-            SeparationLabel.Text = $"{exp.Shadows.Count} shadows, now {Sci(exp.Separation)} apart (started {Sci(exp.Settings.Epsilon)})";
+            SeparationLabel.Text = $"{exp.Shadows.Count} shadows, now {Readout.Length(sc, exp.Separation)} apart (started {Readout.Length(sc, exp.Settings.Epsilon)})";
             if (exp.DivergenceTime is double td)
             {
-                PredictionLabel.Text = $"Prediction lost at t = {td:0.0}";
+                PredictionLabel.Text = $"Prediction lost at t = {Readout.Time(sc, td)}";
                 PredictionLabel.TextColor = Color.FromArgb("#FF6B6B");
             }
             else
@@ -191,10 +195,9 @@ public partial class MainPage : ContentPage
                 PredictionLabel.TextColor = Color.FromArgb("#69F0AE");
             }
         }
-        EnergyLabel.Text = $"Energy drift {Sci(exp.RelativeEnergyError)}  ·  {(exp.Settings.Integrator == IntegratorKind.DormandPrince ? "adaptive RK" : "symplectic")}";
+        EnergyLabel.Text = $"Energy drift {Readout.Number(exp.RelativeEnergyError)}  ·  {(exp.Settings.Integrator == IntegratorKind.DormandPrince ? "adaptive RK" : "symplectic")}";
     }
 
-    private static string Sci(double v) => v == 0 ? "0" : v >= 0.01 && v < 1000 ? v.ToString("0.###") : v.ToString("0.0e0");
 
     // ───────────────────────────── drawing ─────────────────────────────
 

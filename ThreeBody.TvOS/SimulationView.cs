@@ -144,19 +144,21 @@ public sealed class SimulationView : SKCanvasView
         Line(label, _bold, color, 44);
         y += 10;
 
-        string time = $"t = {exp.Time:0.0}    speed ×{_speed:0.##}";
+        string time = s.Units is not null
+            ? $"t = {Readout.Time(s, exp.Time)}    {Readout.Pace(s, _speed * s.Speed)}"
+            : $"t = {exp.Time:0.0}    speed ×{_speed:0.##}";
         if (!_running) time += "  · paused";
         else if (!exp.KeepingUp) time += "  · close encounter, slow motion";
         Line(time, _body, Text, 44);
 
         double lambda = exp.Lyapunov.Exponent;
         Line(exp.Time < 0.5 ? "Lyapunov exponent λ: measuring…"
-            : exp.Time < 15 ? $"Lyapunov exponent λ ≈ {lambda:0.00}   (still settling…)"
-            : $"Lyapunov exponent λ ≈ {lambda:0.000}" +
-              (double.IsInfinity(exp.Lyapunov.LyapunovTime) ? "" : $"   (errors ×e every {exp.Lyapunov.LyapunovTime:0.0})"),
+            : exp.Time < 15 ? $"Lyapunov exponent λ ≈ {Readout.Rate(s, lambda, "0.00")}   (still settling…)"
+            : $"Lyapunov exponent λ ≈ {Readout.Rate(s, lambda, "0.000")}" +
+              (double.IsInfinity(exp.Lyapunov.LyapunovTime) ? "" : $"   (errors ×e every {Readout.Time(s, exp.Lyapunov.LyapunovTime)})"),
             _body, Text, 42);
-        Line($"{exp.Shadows.Count} shadows, now {Sci(exp.Separation)} apart (started {Sci(exp.Settings.Epsilon)})", _body, Text, 42);
-        if (exp.DivergenceTime is double td) Line($"Prediction lost at t = {td:0.0}", _bold, Coral, 44);
+        Line($"{exp.Shadows.Count} shadows, now {Readout.Length(s, exp.Separation)} apart (started {Readout.Length(s, exp.Settings.Epsilon)})", _body, Text, 42);
+        if (exp.DivergenceTime is double td) Line($"Prediction lost at t = {Readout.Time(s, td)}", _bold, Coral, 44);
         else Line("Still predictable", _bold, Green, 44);
 
         // Remote hints: shown after any button, then fade away.

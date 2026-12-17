@@ -21,10 +21,10 @@ public class PhysicsTests(ITestOutputHelper output)
         foreach (var s in Scenarios.All)
         {
             var sys = s.Create(7);
-            var (cx, cy) = sys.CenterOfMass();
-            var (px, py) = sys.Momentum();
-            Assert.True(Math.Abs(cx) + Math.Abs(cy) < 1e-12, s.Id);
-            Assert.True(Math.Abs(px) + Math.Abs(py) < 1e-12, s.Id);
+            var (cx, cy, cz) = sys.CenterOfMass();
+            var (px, py, pz) = sys.Momentum();
+            Assert.True(Math.Abs(cx) + Math.Abs(cy) + Math.Abs(cz) < 1e-12, s.Id);
+            Assert.True(Math.Abs(px) + Math.Abs(py) + Math.Abs(pz) < 1e-12, s.Id);
             Assert.True(sys.Energy() < 0, $"{s.Id} should be bound");
         }
     }
@@ -32,11 +32,13 @@ public class PhysicsTests(ITestOutputHelper output)
     [Fact]
     public void Figure_eight_returns_to_its_start_after_one_period()
     {
-        var start = Scenarios.Get("figure8").Create();
-        var end = Run("figure8", 6.32591398);
+        var s = Scenarios.Get("figure8");
+        var start = s.Create();
+        var end = Run("figure8", s.Period!.Value);
         double d = PositionDistance(start, end);
         output.WriteLine($"figure-8 return error {d:E2}");
-        Assert.True(d < 1e-4, $"return error {d}");
+        // Refined initial conditions close to ~1e-13 at rtol 1e-14; the app integrates at 1e-12.
+        Assert.True(d < 1e-9, $"return error {d}");
     }
 
     [Theory]
@@ -92,7 +94,7 @@ public class PhysicsTests(ITestOutputHelper output)
     public void Pythagorean_problem_ends_with_the_lightest_star_escaping()
     {
         var end = Run("pythagorean", 90);
-        var (cx, cy) = end.CenterOfMass();
+        var (cx, cy, _) = end.CenterOfMass();
         double Dist(int i) { var (x, y) = end.Position(i); return Math.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)); }
         var (x1, y1) = end.Position(1);
         var (x2, y2) = end.Position(2);

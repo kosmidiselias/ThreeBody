@@ -70,7 +70,7 @@ public sealed class Camera
     /// </summary>
     private static (double X, double Y, double Extent) Target(NBodySystem sys, double r0)
     {
-        var (cx, cy) = sys.CenterOfMass();
+        var (cx, cy, _) = sys.CenterOfMass();
         double extent = sys.Extent();
         if (sys.Count == 3 && extent > 2.5 * r0)
         {

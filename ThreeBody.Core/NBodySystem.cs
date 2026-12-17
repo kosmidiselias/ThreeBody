@@ -1,17 +1,21 @@
 namespace ThreeBody.Core;
 
 /// <summary>
-/// A planar N-body system in units where G = 1.
-/// State layout: positions first, then velocities — [x0, y0, x1, y1, …, vx0, vy0, vx1, vy1, …].
+/// An N-body system in three dimensions, in units where G = 1.
+/// State layout: positions first, then velocities — [x0, y0, z0, x1, y1, z1, …, vx0, vy0, vz0, …].
+/// Planar systems simply keep z = 0: with no force out of the plane, z stays exactly 0.
 /// </summary>
 public sealed class NBodySystem
 {
+    /// <summary>Numbers per position or velocity.</summary>
+    public const int Dim = 3;
+
     private readonly double _soft2;
 
     public NBodySystem(double[] masses, double[] state, double softening = 0)
     {
         if (masses.Length == 0) throw new ArgumentException("At least one body is required.", nameof(masses));
-        if (state.Length != masses.Length * 4) throw new ArgumentException("State must hold 4 numbers per body.", nameof(state));
+        if (state.Length != masses.Length * 2 * Dim) throw new ArgumentException("State must hold 6 numbers per body.", nameof(state));
         Masses = masses;
         State = state;
         Softening = softening;
@@ -25,33 +29,43 @@ public sealed class NBodySystem
     public double Time { get; set; }
 
     /// <summary>Offset of the velocity block inside <see cref="State"/>.</summary>
-    public int VelocityOffset => Count * 2;
+    public int VelocityOffset => Count * Dim;
 
-    public (double X, double Y) Position(int i) => (State[2 * i], State[2 * i + 1]);
-    public (double X, double Y) Velocity(int i) => (State[VelocityOffset + 2 * i], State[VelocityOffset + 2 * i + 1]);
+    /// <summary>Position projected on the x–y plane (the plane the app draws: top-down view).</summary>
+    public (double X, double Y) Position(int i) => (State[Dim * i], State[Dim * i + 1]);
+    public (double X, double Y, double Z) Position3(int i) => (State[Dim * i], State[Dim * i + 1], State[Dim * i + 2]);
+    public (double X, double Y, double Z) Velocity3(int i)
+    {
+        int o = VelocityOffset + Dim * i;
+        return (State[o], State[o + 1], State[o + 2]);
+    }
 
     public NBodySystem Clone() =>
         new((double[])Masses.Clone(), (double[])State.Clone(), Softening) { Time = Time };
 
-    /// <summary>Gravitational accelerations for the positions in <paramref name="pos"/> (2N numbers).</summary>
+    /// <summary>Gravitational accelerations for the positions in <paramref name="pos"/> (3N numbers).</summary>
     public void Accelerations(ReadOnlySpan<double> pos, Span<double> acc)
     {
         int n = Count;
-        acc[..(2 * n)].Clear();
+        acc[..(Dim * n)].Clear();
         var m = Masses;
         for (int i = 0; i < n; i++)
         {
-            double xi = pos[2 * i], yi = pos[2 * i + 1];
+            int a = Dim * i;
+            double xi = pos[a], yi = pos[a + 1], zi = pos[a + 2];
             for (int j = i + 1; j < n; j++)
             {
-                double dx = pos[2 * j] - xi, dy = pos[2 * j + 1] - yi;
-                double r2 = dx * dx + dy * dy + _soft2;
+                int b = Dim * j;
+                double dx = pos[b] - xi, dy = pos[b + 1] - yi, dz = pos[b + 2] - zi;
+                double r2 = dx * dx + dy * dy + dz * dz + _soft2;
                 double inv = 1.0 / (r2 * Math.Sqrt(r2));
-                double fx = dx * inv, fy = dy * inv;
-                acc[2 * i] += m[j] * fx;
-                acc[2 * i + 1] += m[j] * fy;
-                acc[2 * j] -= m[i] * fx;
-                acc[2 * j + 1] -= m[i] * fy;
+                double fx = dx * inv, fy = dy * inv, fz = dz * inv;
+                acc[a] += m[j] * fx;
+                acc[a + 1] += m[j] * fy;
+                acc[a + 2] += m[j] * fz;
+                acc[b] -= m[i] * fx;
+                acc[b + 1] -= m[i] * fy;
+                acc[b + 2] -= m[i] * fz;
             }
         }
     }
@@ -69,8 +83,8 @@ public sealed class NBodySystem
         double e = 0;
         for (int i = 0; i < Count; i++)
         {
-            var (vx, vy) = Velocity(i);
-            e += 0.5 * Masses[i] * (vx * vx + vy * vy);
+            var (vx, vy, vz) = Velocity3(i);
+            e += 0.5 * Masses[i] * (vx * vx + vy * vy + vz * vz);
         }
         return e;
     }
@@ -81,62 +95,91 @@ public sealed class NBodySystem
         for (int i = 0; i < Count; i++)
         for (int j = i + 1; j < Count; j++)
         {
-            double dx = State[2 * j] - State[2 * i], dy = State[2 * j + 1] - State[2 * i + 1];
-            e -= Masses[i] * Masses[j] / Math.Sqrt(dx * dx + dy * dy + _soft2);
+            var (xi, yi, zi) = Position3(i);
+            var (xj, yj, zj) = Position3(j);
+            double dx = xj - xi, dy = yj - yi, dz = zj - zi;
+            e -= Masses[i] * Masses[j] / Math.Sqrt(dx * dx + dy * dy + dz * dz + _soft2);
         }
         return e;
     }
 
     public double Energy() => KineticEnergy() + PotentialEnergy();
 
-    /// <summary>Total angular momentum about the origin (z component).</summary>
-    public double AngularMomentum()
+    /// <summary>Total angular momentum about the origin.</summary>
+    public (double Lx, double Ly, double Lz) AngularMomentum3()
     {
-        double l = 0;
+        double lx = 0, ly = 0, lz = 0;
         for (int i = 0; i < Count; i++)
         {
-            var (x, y) = Position(i);
-            var (vx, vy) = Velocity(i);
-            l += Masses[i] * (x * vy - y * vx);
+            var (x, y, z) = Position3(i);
+            var (vx, vy, vz) = Velocity3(i);
+            double m = Masses[i];
+            lx += m * (y * vz - z * vy);
+            ly += m * (z * vx - x * vz);
+            lz += m * (x * vy - y * vx);
         }
-        return l;
+        return (lx, ly, lz);
     }
 
-    public (double Px, double Py) Momentum()
+    /// <summary>Size of the total angular momentum (for planar systems, its z component's magnitude).</summary>
+    public double AngularMomentum()
     {
-        double px = 0, py = 0;
+        var (lx, ly, lz) = AngularMomentum3();
+        return Math.Sqrt(lx * lx + ly * ly + lz * lz);
+    }
+
+    public (double Px, double Py, double Pz) Momentum()
+    {
+        double px = 0, py = 0, pz = 0;
         for (int i = 0; i < Count; i++)
         {
-            var (vx, vy) = Velocity(i);
+            var (vx, vy, vz) = Velocity3(i);
             px += Masses[i] * vx;
             py += Masses[i] * vy;
+            pz += Masses[i] * vz;
         }
-        return (px, py);
+        return (px, py, pz);
     }
 
     public double TotalMass => Masses.Sum();
 
-    public (double X, double Y) CenterOfMass()
+    public (double X, double Y, double Z) CenterOfMass()
     {
-        double x = 0, y = 0;
+        double x = 0, y = 0, z = 0;
         for (int i = 0; i < Count; i++)
         {
-            x += Masses[i] * State[2 * i];
-            y += Masses[i] * State[2 * i + 1];
+            var (xi, yi, zi) = Position3(i);
+            x += Masses[i] * xi;
+            y += Masses[i] * yi;
+            z += Masses[i] * zi;
         }
         double m = TotalMass;
-        return (x / m, y / m);
+        return (x / m, y / m, z / m);
     }
 
     /// <summary>Largest distance of any body from the centre of mass.</summary>
     public double Extent()
     {
-        var (cx, cy) = CenterOfMass();
+        var (cx, cy, cz) = CenterOfMass();
         double r = 0;
         for (int i = 0; i < Count; i++)
         {
-            var (x, y) = Position(i);
-            r = Math.Max(r, Math.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)));
+            var (x, y, z) = Position3(i);
+            r = Math.Max(r, Math.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy) + (z - cz) * (z - cz)));
+        }
+        return r;
+    }
+
+    /// <summary>Smallest distance between any two bodies.</summary>
+    public double MinimumSeparation()
+    {
+        double r = double.PositiveInfinity;
+        for (int i = 0; i < Count; i++)
+        for (int j = i + 1; j < Count; j++)
+        {
+            var (xi, yi, zi) = Position3(i);
+            var (xj, yj, zj) = Position3(j);
+            r = Math.Min(r, Math.Sqrt((xj - xi) * (xj - xi) + (yj - yi) * (yj - yi) + (zj - zi) * (zj - zi)));
         }
         return r;
     }
@@ -144,16 +187,19 @@ public sealed class NBodySystem
     /// <summary>Moves the system so that the centre of mass is at rest at the origin.</summary>
     public void MoveToCenterOfMassFrame()
     {
-        var (cx, cy) = CenterOfMass();
-        var (px, py) = Momentum();
+        var (cx, cy, cz) = CenterOfMass();
+        var (px, py, pz) = Momentum();
         double m = TotalMass;
         int v = VelocityOffset;
         for (int i = 0; i < Count; i++)
         {
-            State[2 * i] -= cx;
-            State[2 * i + 1] -= cy;
-            State[v + 2 * i] -= px / m;
-            State[v + 2 * i + 1] -= py / m;
+            int a = Dim * i;
+            State[a] -= cx;
+            State[a + 1] -= cy;
+            State[a + 2] -= cz;
+            State[v + a] -= px / m;
+            State[v + a + 1] -= py / m;
+            State[v + a + 2] -= pz / m;
         }
     }
 
@@ -161,7 +207,7 @@ public sealed class NBodySystem
     public static double PositionSeparation(NBodySystem a, NBodySystem b)
     {
         double s = 0;
-        for (int i = 0; i < 2 * a.Count; i++)
+        for (int i = 0; i < Dim * a.Count; i++)
         {
             double d = a.State[i] - b.State[i];
             s += d * d;

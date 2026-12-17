@@ -38,7 +38,7 @@ public class ChaosTests(ITestOutputHelper output)
 
     [Theory]
     [InlineData("figure8", 60)]
-    [InlineData("hierarchical", 60)]
+    [InlineData("sunearthmoon", 60)]
     public void Regular_systems_stay_predictable(string id, double t)
     {
         var exp = Run(id, t);

@@ -41,8 +41,8 @@ public sealed class AboutPage : ContentPage
         content.Add(Heading("The readings at the top", k));
         content.Add(Small("The ⓘ button shows or hides them.", k));
         Item("t and speed",
-            "Time inside the simulation, in the system's own units (gravitational constant G = 1). Speed is how many of those " +
-            "units pass each second. For a periodic orbit the period is shown too. \"Slow motion\" means the stars are so close " +
+            "Time inside the simulation, in the system's own units (gravitational constant G = 1), or in days and years for " +
+            "the Sun, Earth and Moon. Speed is how much of that time passes each second. For a periodic orbit the period is shown too. \"Slow motion\" means the stars are so close " +
             "that the integrator needs very small steps and can't keep up in real time.");
         Item("Lyapunov exponent λ",
             "How fast small errors grow: they are multiplied by e (about 2.7) every 1/λ time units. It is measured with a hidden " +
@@ -70,7 +70,7 @@ public sealed class AboutPage : ContentPage
             "How far the shadows start from the real system, from 10⁻¹⁴ to 10⁻². In chaos, each step of 10× smaller ε buys the same " +
             "extra amount of predictable time, so a perfect measurement still runs out soon. Changing it restarts the run.");
         Item("Speed",
-            "Simulation time units per second, from ×0.1 to ×20. The same as the ◀◀ and ▶▶ buttons. It changes only how fast " +
+            "How much simulated time passes each second, from ×0.1 to ×20 (for the Sun, Earth and Moon, ×1 is 58 days a second). The same as the ◀◀ and ▶▶ buttons. It changes only how fast " +
             "you watch, not the result.");
         Item("Trail length",
             "How much of each star's past path is drawn. Off draws only the stars.");
@@ -87,7 +87,8 @@ public sealed class AboutPage : ContentPage
         content.Add(Paragraph(
             "Tap the system's name to choose another one. ⏸ pauses, ↻ restarts (a random system gets a new set of stars), " +
             "◀◀ and ▶▶ change the speed. Drag to move the view, pinch or scroll to zoom, tap a star to follow it, and " +
-            "double-tap to go back to the automatic view.", k));
+            "double-tap to go back to the automatic view. While you follow a body, the others' paths are drawn as seen from " +
+            "it: follow Earth to see the Moon's orbit around it.", k));
 
         // ── Systems
         content.Add(Heading("The systems", k));
@@ -105,11 +106,13 @@ public sealed class AboutPage : ContentPage
         // ── Math
         content.Add(Heading("The math is real", k));
         content.Add(Paragraph(
-            "Nothing on screen is animated by hand: every position comes from solving Newton's equations for point masses in a " +
-            "plane. Starting conditions are the published ones: Lagrange (1772), Burrau's Pythagorean problem (1913), the " +
-            "figure-eight of Chenciner and Montgomery (2000) and the orbits found by Šuvakov and Dmitrašinović (2013). The " +
-            "paper rounds those last ones to 6 digits, which closes them only to about 0.001, so they were refined (within that " +
-            "rounding) until each orbit closes to about 10⁻¹⁰.", k));
+            "Nothing on screen is animated by hand: every position comes from solving Newton's equations for point masses in " +
+            "three dimensions. The Sun, Earth and Moon start from NASA JPL's measured positions, velocities and masses " +
+            "(ephemeris DE441, 1 January 2000); the app's tests check that after ten years the Earth–Moon distance still " +
+            "matches JPL to within a kilometre. The other systems use the published starting conditions: Lagrange (1772), " +
+            "Burrau's Pythagorean problem (1913), the figure-eight of Chenciner and Montgomery (2000) and the orbits found by " +
+            "Šuvakov and Dmitrašinović (2013). Published values are rounded (to 8 and 6 digits), which leaves the periodic " +
+            "orbits slightly open, so they were refined within that rounding until each one closes to 10⁻¹⁰ or better.", k));
 
         // ── Privacy
         content.Add(Heading("Privacy", k));

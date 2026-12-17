@@ -25,18 +25,32 @@ public sealed record Scenario(
     public NBodySystem Create(int seed = 0) => Factory(seed);
 
     public bool IsRandom => Id == "random";
+
+    /// <summary>Real-world size of the units, for systems taken from measurements; null for dimensionless ones.</summary>
+    public PhysicalUnits? Units { get; init; }
+
+    /// <summary>Optional body colours (0xRRGGBB), e.g. a yellow Sun.</summary>
+    public uint[]? Colors { get; init; }
 }
 
 public static class Scenarios
 {
+    // Figure-eight (Simó's values as quoted by Chenciner & Montgomery 2000): r1 = −r2 = (0.97000436, −0.24308753),
+    // r3 = 0, v3 = (−0.93240737, −0.86473146), v1 = v2 = −v3/2, T = 6.32591398. Rounded to 8 digits they close only
+    // to ~1e-7 after one period. Keeping the published positions (which fix the orbit's size and orientation), v3 and
+    // T were refined by Newton shooting (adaptive RK at rtol 1e-14) so that the orbit closes to ~1e-13. The velocity
+    // changes by under 2e-9, inside the rounding; T by 3e-8, because rounding the positions rescales the orbit.
+    private const double Figure8Vx = -0.9324073681390068, Figure8Vy = -0.8647314618350125;
+    private const double Figure8Period = 6.325914009782001;
+
     public static IReadOnlyList<Scenario> All { get; } =
     [
         new("figure8", "Figure-eight",
             "Three equal stars chase each other around one figure-eight (Moore 1993, Chenciner & Montgomery 2000). A rare stable choreography: the shadows stay together for a long time.",
-            Behaviour.Regular, 1.0, 6.32591398, 0,
+            Behaviour.Regular, 1.0, Figure8Period, 0,
             _ => Build([1, 1, 1],
                 [(0.97000436, -0.24308753), (-0.97000436, 0.24308753), (0, 0)],
-                [(0.46620368, 0.43236573), (0.46620368, 0.43236573), (-0.93240737, -0.86473146)])),
+                [(-Figure8Vx / 2, -Figure8Vy / 2), (-Figure8Vx / 2, -Figure8Vy / 2), (Figure8Vx, Figure8Vy)])),
 
         new("lagrange", "Lagrange triangle",
             "An equilateral triangle that turns as one rigid body (Lagrange 1772). For equal masses it is unstable: rounding errors alone eventually tear it apart.",
@@ -54,10 +68,14 @@ public static class Scenarios
         Suvakov("dragonfly", "Dragonfly", 0.08058422554080723, 0.5888360897780155, 21.272337394722346, 2.0),
         Suvakov("goggles", "Goggles", 0.08330007185042615, 0.1278892555201388, 10.46484952595475, 1.5),
 
-        new("hierarchical", "Star, planet and moon",
-            "A hierarchical triple: a Jupiter-mass planet on an ellipse as eccentric as Mercury's (e = 0.21), and a moon that starts with our Moon's eccentricity (e = 0.055). The star's pull then stretches the moon's ellipse (e up to 0.27) and slowly turns it. Well-separated scales keep it orderly: shadows drift apart only slowly. Tap the planet to follow it and zoom in on the moon.",
-            Behaviour.Regular, 1.0, 2 * Math.PI / Math.Sqrt(1.001001), 2,
-            _ => Hierarchical()),
+        new("sunearthmoon", "Sun, Earth and Moon",
+            "The real Sun, Earth and Moon, starting from their measured positions and velocities on 1 January 2000 with their measured masses (NASA JPL, ephemeris DE441). Earth's orbit is slightly elliptical (e = 0.017) and the Moon's orbit is tilted 5°; the view looks down on Earth's orbital plane. Only these three bodies are simulated, so over the years Earth slowly drifts from where the other planets would really put it. Tap Earth to follow it and zoom in to see the Moon.",
+            Behaviour.Regular, 1.0, null, 2,
+            _ => SolarSystem.SunEarthMoon())
+        {
+            Units = SolarSystem.Units,
+            Colors = [0xFFD166, 0x4D9FFF, 0xC8CCD6],
+        },
 
         new("random", "Random triple",
             "Three random stars, bound together with no net momentum. Almost every such system is chaotic: watch the shadows peel away. Restart for a new one.",
@@ -97,32 +115,6 @@ public static class Scenarios
         return Build([1, 1, 1], pos, vel);
     }
 
-    /// <summary>
-    /// A Jupiter-mass planet (10⁻³ of the star) on an orbit as eccentric as Mercury's (e = 0.2056), with a light moon
-    /// whose orbit has our Moon's eccentricity (e = 0.0549). Both start at their closest point (periapsis); the moon's
-    /// ellipse points a quarter turn away from the planet's. The star's tide then makes the moon's eccentricity swing
-    /// between 0.055 and 0.27 and its ellipse turn (checked bound and stable for 5000 time units, ~800 planet orbits).
-    /// The moon is at 0.29 of the planet's Hill radius (0.069 a), inside the stability limit for prograde moons,
-    /// 0.4895 (1 − 1.0305 e_planet − 0.2738 e_moon) ≈ 0.38 Hill radii (Domingos, Winter & Yokoyama 2006).
-    /// </summary>
-    private static NBodySystem Hierarchical()
-    {
-        const double mStar = 1, mPlanet = 1e-3, mMoon = 1e-6;
-        const double aPlanet = 1, ePlanet = 0.2056;
-        const double aMoon = 0.02, eMoon = 0.0549;
-        // Planet + moon barycentre at the planet's periapsis, moving at the Kepler periapsis speed v = √(μ(1+e)/r).
-        double muPlanet = mStar + mPlanet + mMoon, rPlanet = aPlanet * (1 - ePlanet);
-        double vPlanet = Math.Sqrt(muPlanet * (1 + ePlanet) / rPlanet);
-        // Moon relative to the planet: at its periapsis, a quarter turn round, prograde.
-        double muMoon = mPlanet + mMoon, rMoon = aMoon * (1 - eMoon);
-        double vMoon = Math.Sqrt(muMoon * (1 + eMoon) / rMoon);
-        (double X, double Y) rel = (0, rMoon), relV = (-vMoon, 0);
-        double fPlanet = mMoon / muMoon, fMoon = mPlanet / muMoon;
-        return Build([mStar, mPlanet, mMoon],
-            [(0, 0), (rPlanet - fPlanet * rel.X, -fPlanet * rel.Y), (rPlanet + fMoon * rel.X, fMoon * rel.Y)],
-            [(0, 0), (-fPlanet * relV.X, vPlanet - fPlanet * relV.Y), (fMoon * relV.X, vPlanet + fMoon * relV.Y)]);
-    }
-
     private static NBodySystem Random(int seed)
     {
         var rng = new Random(seed);
@@ -146,14 +138,15 @@ public static class Scenarios
 
     private static NBodySystem Build(double[] masses, (double X, double Y)[] pos, (double X, double Y)[] vel)
     {
-        int n = masses.Length;
-        var state = new double[4 * n];
+        // A planar system: z and its velocity stay 0.
+        int n = masses.Length, d = NBodySystem.Dim;
+        var state = new double[2 * d * n];
         for (int i = 0; i < n; i++)
         {
-            state[2 * i] = pos[i].X;
-            state[2 * i + 1] = pos[i].Y;
-            state[2 * n + 2 * i] = vel[i].X;
-            state[2 * n + 2 * i + 1] = vel[i].Y;
+            state[d * i] = pos[i].X;
+            state[d * i + 1] = pos[i].Y;
+            state[d * n + d * i] = vel[i].X;
+            state[d * n + d * i + 1] = vel[i].Y;
         }
         var sys = new NBodySystem(masses, state);
         sys.MoveToCenterOfMassFrame();

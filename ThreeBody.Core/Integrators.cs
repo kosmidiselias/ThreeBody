@@ -168,7 +168,8 @@ public sealed class Yoshida4 : IIntegrator
     public bool AdvanceTo(NBodySystem sys, double tEnd, int maxSteps, Action<NBodySystem>? onStep = null)
     {
         int n = sys.Count;
-        if (_acc.Length != 2 * n) _acc = new double[2 * n];
+        int dn = NBodySystem.Dim * n;
+        if (_acc.Length != dn) _acc = new double[dn];
         // Time on the grid is index * step, so every copy of a system lands on exactly the same times.
         _stepIndex = (long)Math.Round(sys.Time / Step);
         var y = sys.State;
@@ -181,11 +182,11 @@ public sealed class Yoshida4 : IIntegrator
             for (int s = 0; s < 4; s++)
             {
                 double c = C[s] * dt;
-                for (int i = 0; i < 2 * n; i++) y[i] += c * y[v + i];
+                for (int i = 0; i < dn; i++) y[i] += c * y[v + i];
                 if (s == 3) break;
-                sys.Accelerations(y.AsSpan(0, 2 * n), _acc);
+                sys.Accelerations(y.AsSpan(0, dn), _acc);
                 double d = D[s] * dt;
-                for (int i = 0; i < 2 * n; i++) y[v + i] += d * _acc[i];
+                for (int i = 0; i < dn; i++) y[v + i] += d * _acc[i];
             }
             _stepIndex++;
             sys.Time = _stepIndex * Step;

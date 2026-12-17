@@ -50,6 +50,15 @@ public sealed class SceneRenderer : IDisposable
 
     public static SKColor ColorOf(int body) => BodyColors[body % BodyColors.Length];
 
+    /// <summary>A body's colour in this scenario: its own colours (a yellow Sun, a blue Earth) if it has them.</summary>
+    public static SKColor ColorOf(Scenario scenario, int body) =>
+        scenario.Colors is { } c && body < c.Length
+            ? new SKColor((byte)(c[body] >> 16), (byte)(c[body] >> 8), (byte)c[body])
+            : ColorOf(body);
+
+    private Scenario? _scenario;
+    private SKColor Col(int i) => _scenario is null ? ColorOf(i) : ColorOf(_scenario, i);
+
     /// <summary>Radius in device-independent units: grows with the cube root of mass (constant density).</summary>
     public static float BodyRadius(NBodySystem sys, int i)
     {
@@ -60,11 +69,13 @@ public sealed class SceneRenderer : IDisposable
     public void Draw(SKCanvas canvas, int width, int height, ChaosExperiment exp, Camera camera, RenderOptions opt)
     {
         float d = opt.Density;
+        _scenario = exp.Scenario;
         canvas.Clear(Background);
         DrawStars(canvas, width, height, d);
 
         float scale = camera.Scale(width, height);
         SKPoint Map(double x, double y) => camera.ToScreen(x, y, width, height, scale);
+        SKPoint MapP((double X, double Y) p) => camera.ToScreen(p.X, p.Y, width, height, scale);
 
         // Shadows first, faint, underneath the main system.
         int shadowTrail = Math.Min(opt.TrailPoints / 4, 600);
@@ -73,9 +84,9 @@ public sealed class SceneRenderer : IDisposable
             var sys = shadow.System;
             for (int i = 0; i < sys.Count; i++)
             {
-                var c = ColorOf(i);
-                var head = Map(sys.State[2 * i], sys.State[2 * i + 1]);
-                if (opt.ShowShadowTrails && shadowTrail > 1)
+                var c = Col(i);
+                var head = MapP(sys.Position(i));
+                if (opt.ShowShadowTrails && shadowTrail > 1 && camera.FollowBody < 0)
                     DrawTrail(canvas, shadow.Trails[i], shadowTrail, c, 1.0f * d, 70, head, Map, chunks: 6);
                 _fill.Color = c.WithAlpha(150);
                 canvas.DrawCircle(head, Math.Max(1.6f, BodyRadius(sys, i) * 0.45f) * d, _fill);
@@ -84,15 +95,32 @@ public sealed class SceneRenderer : IDisposable
 
         var primary = exp.Primary.System;
         var heads = new SKPoint[primary.Count];
+        int f = camera.FollowBody;
+        bool relative = f >= 0 && f < primary.Count && exp.Primary.Frames is not null;
         for (int i = 0; i < primary.Count; i++)
         {
-            heads[i] = Map(primary.State[2 * i], primary.State[2 * i + 1]);
-            if (opt.TrailPoints > 1)
-                DrawTrail(canvas, exp.Primary.Trails[i], opt.TrailPoints, ColorOf(i), 2.0f * d, 230, heads[i], Map, chunks: 24);
+            heads[i] = MapP(primary.Position(i));
+            if (opt.TrailPoints <= 1) continue;
+            if (relative)
+            {
+                // Seen from the followed body: each path is drawn relative to where that body was at the same moment.
+                if (i == f) continue;
+                var frames = exp.Primary.Frames!;
+                var (fx, fy) = primary.Position(f);
+                int body = i;
+                DrawPath(canvas, frames.Count, k =>
+                {
+                    var (x, y) = frames[k, body];
+                    var (ox, oy) = frames[k, f];
+                    return Map(fx + x - ox, fy + y - oy);
+                }, opt.TrailPoints, Col(i), 2.0f * d, 230, heads[i], chunks: 24);
+            }
+            else
+                DrawTrail(canvas, exp.Primary.Trails[i], opt.TrailPoints, Col(i), 2.0f * d, 230, heads[i], Map, chunks: 24);
         }
 
         for (int i = 0; i < primary.Count; i++)
-            DrawBody(canvas, heads[i], BodyRadius(primary, i) * d, ColorOf(i), camera.FollowBody == i, d);
+            DrawBody(canvas, heads[i], BodyRadius(primary, i) * d, Col(i), camera.FollowBody == i, d);
 
         DrawOffscreenArrows(canvas, width, height, heads, d);
 
@@ -111,27 +139,27 @@ public sealed class SceneRenderer : IDisposable
 
     /// <summary>Trail that fades from transparent (oldest) to <paramref name="maxAlpha"/> (newest), ending at the body.</summary>
     private void DrawTrail(SKCanvas canvas, Trail trail, int maxPoints, SKColor color, float strokeWidth, byte maxAlpha,
-        SKPoint head, Func<double, double, SKPoint> map, int chunks)
+        SKPoint head, Func<double, double, SKPoint> map, int chunks) =>
+        DrawPath(canvas, trail.Count, k => { var (x, y) = trail[k]; return map(x, y); }, maxPoints, color, strokeWidth, maxAlpha, head, chunks);
+
+    /// <summary>A fading path through points 0 … total−1 (oldest first), ending at the body.</summary>
+    private void DrawPath(SKCanvas canvas, int total, Func<int, SKPoint> at, int maxPoints, SKColor color, float strokeWidth,
+        byte maxAlpha, SKPoint head, int chunks)
     {
-        int count = Math.Min(trail.Count, maxPoints);
+        int count = Math.Min(total, maxPoints);
         if (count < 1) return;
-        int first = trail.Count - count;
+        int first = total - count;
         int per = Math.Max(1, (int)Math.Ceiling(count / (double)chunks));
         _stroke.StrokeWidth = strokeWidth;
         int k = 0;
         int nChunks = (int)Math.Ceiling(count / (double)per);
-        for (int from = first; from < trail.Count; from += per, k++)
+        for (int from = first; from < total; from += per, k++)
         {
-            int to = Math.Min(from + per, trail.Count - 1); // overlap by one point so chunks join
-            bool last = from + per >= trail.Count;
+            int to = Math.Min(from + per, total - 1); // overlap by one point so chunks join
+            bool last = from + per >= total;
             _pb.Reset();
-            var (x0, y0) = trail[from];
-            _pb.MoveTo(map(x0, y0));
-            for (int i = from + 1; i <= to; i++)
-            {
-                var (x, y) = trail[i];
-                _pb.LineTo(map(x, y));
-            }
+            _pb.MoveTo(at(from));
+            for (int i = from + 1; i <= to; i++) _pb.LineTo(at(i));
             if (last) _pb.LineTo(head);
             float f = (k + 1) / (float)nChunks;
             _stroke.Color = color.WithAlpha((byte)(maxAlpha * f * f));
@@ -186,7 +214,7 @@ public sealed class SceneRenderer : IDisposable
             _pb.LineTo(e.X - ux * s - uy * s * 0.7f, e.Y - uy * s + ux * s * 0.7f);
             _pb.LineTo(e.X - ux * s + uy * s * 0.7f, e.Y - uy * s - ux * s * 0.7f);
             _pb.Close();
-            _fill.Color = ColorOf(i);
+            _fill.Color = Col(i);
             DrawBuilt(canvas, _fill);
         }
     }
@@ -230,7 +258,7 @@ public sealed class SceneRenderer : IDisposable
             canvas.DrawText(e == 0 ? "1" : $"1e{e}", plot.Left - 4 * d, y + 3 * d, SKTextAlign.Right, _font, _text);
         }
         canvas.DrawText("0", plot.Left, box.Bottom - 6 * d, SKTextAlign.Left, _font, _text);
-        canvas.DrawText($"t = {tMax:0.#}", plot.Right, box.Bottom - 6 * d, SKTextAlign.Right, _font, _text);
+        canvas.DrawText(_scenario?.Units is null ? $"t = {tMax:0.#}" : $"t = {Readout.Time(_scenario, tMax)}", plot.Right, box.Bottom - 6 * d, SKTextAlign.Right, _font, _text);
 
         // Prediction threshold
         float yt = Y(Math.Log10(exp.Threshold));
