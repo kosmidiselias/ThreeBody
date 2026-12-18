@@ -21,7 +21,8 @@ rm -rf "$out.build"
 
 # The page's base address, so the app finds its files under base-path.
 sed -i '' "s|<base href=\"/\" />|<base href=\"$base\" />|" "$out/index.html"
-rm -f "$out/index.html.br" "$out/index.html.gz"
+# Pre-compressed copies: GitHub Pages compresses on its own and never serves these.
+find "$out" \( -name "*.br" -o -name "*.gz" \) -delete
 # GitHub Pages: serve folders that start with "_" (Jekyll would hide _framework),
 # and send unknown addresses to the app.
 touch "$out/.nojekyll"

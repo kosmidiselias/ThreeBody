@@ -1,7 +1,7 @@
 # Chaos
 
 A cross-platform app (.NET MAUI: iOS, Android, macOS via Mac Catalyst, Windows, plus a native Apple TV app and a web
-version that runs in the browser) that
+version that runs in the browser: **https://kosmidiselias.github.io/ThreeBody/**) that
 simulates chaos, starting with the gravitational three-body problem, and makes it visible. By kosmilab.
 
 ![Lagrange triangle breaking up: the faint shadows have scattered and the chart shows exponential growth](docs/lagrange.png)
@@ -211,9 +211,15 @@ dotnet run --project ThreeBody.Web
 tools/publish-web.sh /ThreeBody/
 ```
 
+```bash
+tools/deploy-pages.sh
+```
+
 `dotnet run` serves a debug build at http://localhost:5009. `publish-web.sh` makes the static site in `artifacts/web`
 (compiled ahead of time, about 12 minutes); its argument is the address path it will be served from, `/ThreeBody/`
-for a GitHub Pages project site. It adds `.nojekyll` so Pages serves the `_framework` folder. Add `?stats` to the
+for a GitHub Pages project site. It adds `.nojekyll` so Pages serves the `_framework` folder.
+`deploy-pages.sh` puts that site on the `gh-pages` branch as a single commit (replaced each time), which GitHub Pages
+serves at https://kosmidiselias.github.io/ThreeBody/. Add `?stats` to the
 address to log each frame's cost in the browser console, `?cpu` to skip WebGL.
 
 The music, OpenSans fonts and icons are copied from the MAUI app at build time. Chinese text uses a subset of Noto
