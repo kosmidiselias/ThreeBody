@@ -44,8 +44,9 @@ public sealed class StadiumBilliard(double halfLength, double radius, double x, 
     public void FlowTo(double tEnd, Action<DynamicalSystem>? onStep)
     {
         var s = State;
-        // A ball always meets a wall within a few table lengths; the cap only guards against an endless loop.
-        for (int guard = 0; Time < tEnd && guard < 1_000_000; guard++)
+        // A ball meets a wall within a few table lengths, so a frame needs a handful of bounces; the cap only guards
+        // against a loop that never advances time (it would freeze the app).
+        for (int guard = 0; Time < tEnd && guard < 100_000; guard++)
         {
             double dt = NextBounce(out double nx, out double ny);
             if (Time + dt >= tEnd)
@@ -79,7 +80,11 @@ public sealed class StadiumBilliard(double halfLength, double radius, double x, 
         double best = double.PositiveInfinity;
         nx = ny = 0;
 
-        // The straight walls y = ±R, for |x| ≤ A.
+        // Every real bounce meets the wall moving outwards (v·n > 0). Requiring it means a ball that has just bounced
+        // can never be sent straight back into the same wall in zero time, even where rounding leaves it a hair
+        // outside, or where a straight wall meets a half-circle. A hit slightly behind (rounding) counts as now.
+
+        // The straight walls y = ±R, for |x| ≤ A: n = (0, ±1), so v·n = |vy| > 0.
         if (vy != 0)
         {
             double wall = vy > 0 ? R : -R;
@@ -96,12 +101,13 @@ public sealed class StadiumBilliard(double halfLength, double radius, double x, 
             double disc = qb * qb - qa * qc;
             if (qa == 0 || disc < 0) continue;
             double t = Math.Max((-qb + Math.Sqrt(disc)) / qa, 0);
-            double hx = x + vx * t;
-            if (side * (hx - cx) >= 0 && t < best)
+            double hx = x + vx * t, hy = y + vy * t;
+            double cnx = (hx - cx) / R, cny = hy / R;
+            if (side * (hx - cx) >= 0 && vx * cnx + vy * cny > 0 && t < best)
             {
                 best = t;
-                nx = (hx - cx) / R;
-                ny = (y + vy * t) / R;
+                nx = cnx;
+                ny = cny;
             }
         }
         return best;

@@ -44,6 +44,21 @@ public class NewestSystemsTests(ITestOutputHelper output)
         Assert.Equal(2_000, ball.Time, 9);
     }
 
+    [Theory]
+    [InlineData(1, 0, Math.PI / 2)]   // straight up into the corner where a straight wall meets a half-circle
+    [InlineData(0, 0, 0.7853981633974483)]
+    [InlineData(0, 0.999999999999, 0)] // grazing a straight wall: it then creeps round a half-circle in tiny chords
+    [InlineData(0.5, 0.3, 0.6981317007977318)]
+    public void Billiard_never_stalls_at_corners(double x, double y, double angle)
+    {
+        var ball = StadiumBilliard.Start(1, 1, x, y, angle);
+        for (double t = 1; t <= 500; t++) ball.FlowTo(t, null);
+        Assert.Equal(500, ball.Time, 9);
+        Assert.True(ball.Bounces > 0);
+        double cx = Math.Clamp(ball.State[0], -1, 1);
+        Assert.True((ball.State[0] - cx) * (ball.State[0] - cx) + ball.State[1] * ball.State[1] <= 1 + 1e-12);
+    }
+
     [Fact]
     public void Lorenz96_matches_its_published_exponent_and_measured_spread()
     {
