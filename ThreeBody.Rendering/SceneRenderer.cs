@@ -70,6 +70,7 @@ public sealed class SceneRenderer : IDisposable
     public void Draw(SKCanvas canvas, int width, int height, ChaosExperiment exp, Camera camera, RenderOptions opt)
     {
         float d = opt.Density;
+        if (SkiaText.Typeface is { } typeface && _font.Typeface != typeface) _font.Typeface = typeface;
         _scenario = exp.Scenario;
         canvas.Clear(Background);
         DrawStars(canvas, width, height, d);

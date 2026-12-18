@@ -11,6 +11,12 @@ public static class SkiaText
 {
     private static readonly Dictionary<(string? Family, int Weight, int CodePoint, string Lang), SKTypeface?> Fallbacks = [];
 
+    /// <summary>The typeface for labels, where the platform has no usable default (a web browser has no fonts for Skia).</summary>
+    public static SKTypeface? Typeface { get; set; }
+
+    /// <summary>Fonts tried before the system's, e.g. a Chinese font shipped with the web app.</summary>
+    public static List<SKTypeface> ExtraFallbacks { get; } = [];
+
     public static void Draw(SKCanvas canvas, string text, float x, float y, SKTextAlign align, SKFont font, SKPaint paint)
     {
         if (font.ContainsGlyphs(text))
@@ -79,6 +85,8 @@ public static class SkiaText
 
     private static SKTypeface? Fallback(SKFont font, int codePoint)
     {
+        foreach (var extra in ExtraFallbacks)
+            if (extra.ContainsGlyph(codePoint)) return extra;
         var tf = font.Typeface ?? SKTypeface.Default;
         string lang = Loc.Code == "zh" ? "zh-Hans" : Loc.Code;
         var key = (tf.FamilyName, tf.FontWeight, codePoint, lang);

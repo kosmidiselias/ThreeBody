@@ -98,4 +98,21 @@ public class LocalizationTests
             }
         Assert.True(found > 50, $"only {found} texts found");
     }
+
+    [Fact]
+    public void WebChineseFontCoversTheChineseTexts()
+    {
+        // The web app ships only the characters the Chinese texts use (a subset of Noto Sans CJK SC):
+        // a new text with a new character has to be added to that subset (see README, Web).
+        string root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../.."));
+        using var font = SkiaSharp.SKTypeface.FromFile(Path.Combine(root, "ThreeBody.Web/wwwroot/fonts/NotoSansSC-Subset.otf"));
+        Assert.NotNull(font);
+        var missing = Loc.Table("zh").Values
+            .SelectMany(text => text.EnumerateRunes())
+            .Where(r => r.Value >= 0x2E80) // CJK and its punctuation; Latin comes from Open Sans
+            .Distinct()
+            .Where(r => !font.ContainsGlyph(r.Value))
+            .Select(r => r.ToString());
+        Assert.Equal("", string.Concat(missing));
+    }
 }

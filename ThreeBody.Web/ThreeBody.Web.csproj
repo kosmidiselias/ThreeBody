@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <!-- Chaos in a web browser: the same physics (ThreeBody.Core) and drawing (ThreeBody.Rendering) as the apps. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <!-- SkiaSharp's native library is linked into the WebAssembly module. -->
+    <WasmBuildNative>true</WasmBuildNative>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
+  </PropertyGroup>
+
+  <!-- Published builds compile .NET ahead of time to WebAssembly: the integrators run several times faster. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RunAOTCompilation>true</RunAOTCompilation>
+    <WasmStripILAfterAOT>true</WasmStripILAfterAOT>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" Version="10.0.16" PrivateAssets="all" />
+    <PackageReference Include="SkiaSharp.Views.Blazor" Version="4.155.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ThreeBody.Core\ThreeBody.Core.csproj" />
+    <ProjectReference Include="..\ThreeBody.Rendering\ThreeBody.Rendering.csproj" />
+  </ItemGroup>
+
+  <!-- Shared with the MAUI app: copied into wwwroot before the static files are collected (not kept in git). -->
+  <ItemGroup>
+    <SharedWebFile Include="..\ThreeBody\Resources\Raw\music.m4a" Dest="wwwroot\music.m4a" />
+    <SharedWebFile Include="..\ThreeBody\Resources\Fonts\OpenSans-Regular.ttf" Dest="wwwroot\fonts\OpenSans-Regular.ttf" />
+    <SharedWebFile Include="..\ThreeBody\Resources\Fonts\OpenSans-Semibold.ttf" Dest="wwwroot\fonts\OpenSans-Semibold.ttf" />
+    <SharedWebFile Include="..\ThreeBody\Resources\Images\*.svg" Dest="wwwroot\img\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Target Name="CopySharedWebFiles" BeforeTargets="ResolveStaticWebAssetsInputs;AssignTargetPaths;BeforeBuild">
+    <Copy SourceFiles="@(SharedWebFile)" DestinationFiles="@(SharedWebFile->'%(Dest)')" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

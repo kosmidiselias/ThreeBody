@@ -1,6 +1,7 @@
 # Chaos
 
-A cross-platform app (.NET MAUI: iOS, Android, macOS via Mac Catalyst, Windows, plus a native Apple TV app) that
+A cross-platform app (.NET MAUI: iOS, Android, macOS via Mac Catalyst, Windows, plus a native Apple TV app and a web
+version that runs in the browser) that
 simulates chaos, starting with the gravitational three-body problem, and makes it visible. By kosmilab.
 
 ![Lagrange triangle breaking up: the faint shadows have scattered and the chart shows exponential growth](docs/lagrange.png)
@@ -139,9 +140,10 @@ derive from; `Scenario.CreateBodies()` gives the N-body system and `Scenarios.Gr
 | Project | What |
 |---|---|
 | `ThreeBody.Core` | Physics: N-body and Lorenz systems, integrators, scenarios, chaos experiment, Lyapunov estimator, translations (plain `net10.0`) |
-| `ThreeBody.Rendering` | SkiaSharp drawing shared by both apps: scene, camera, kosmilab intro (`IntroRenderer`) |
+| `ThreeBody.Rendering` | SkiaSharp drawing shared by all the apps: scene, camera, kosmilab intro (`IntroRenderer`) |
 | `ThreeBody` | MAUI app (iOS, Android, Mac Catalyst, Windows) |
 | `ThreeBody.TvOS` | Apple TV app (plain .NET for tvOS + SkiaSharp; not in the solution) |
+| `ThreeBody.Web` | Web app: Blazor WebAssembly + SkiaSharp, the same physics running in the browser (needs the `wasm-tools` workload; not in the solution) |
 | `ThreeBody.Tests` | xUnit: conservation laws, periodic-orbit returns, Pythagorean escape, chaos/regularity, Lorenz attractor and λ |
 
 ## Math pages and music
@@ -191,6 +193,32 @@ The Apple TV icon layers and Top Shelf images are made by `dotnet run --project 
 
 Siri Remote: swipe or press left/right to change system, up/down for speed, click to restart (a new random triple),
 play/pause to pause, hold play/pause to turn the music on or off (remembered). The screen saver is off while the app runs.
+
+## Web
+
+`ThreeBody.Web` runs the same physics and drawing as the phone app in the browser, compiled to WebAssembly: every
+system, the readings, Settings (kept in the browser's local storage), the ∑ math pages with their sources, About and
+all six languages. Skia draws with WebGL where the browser has it and on the processor otherwise. Mouse or touch
+drags and pinches the view, the wheel zooms, a double click or tap recentres; keys: space pauses, R restarts,
+← → change system, ↑ ↓ change speed, Esc closes a page. Music starts after the first click (browsers block sound
+until then).
+
+```bash
+dotnet run --project ThreeBody.Web
+```
+
+```bash
+tools/publish-web.sh /ThreeBody/
+```
+
+`dotnet run` serves a debug build at http://localhost:5009. `publish-web.sh` makes the static site in `artifacts/web`
+(compiled ahead of time, about 12 minutes); its argument is the address path it will be served from, `/ThreeBody/`
+for a GitHub Pages project site. It adds `.nojekyll` so Pages serves the `_framework` folder. Add `?stats` to the
+address to log each frame's cost in the browser console, `?cpu` to skip WebGL.
+
+The music, OpenSans fonts and icons are copied from the MAUI app at build time. Chinese text uses a subset of Noto
+Sans CJK SC (the characters the app needs, 0.6 MB), made by `tools/subset-cjk-font.py`: run it again after adding
+Chinese text with new characters (a test says when). Licences: `ThreeBody.Web/wwwroot/fonts/LICENSES.txt`.
 
 ## Install on devices
 

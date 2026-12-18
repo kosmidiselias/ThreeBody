@@ -1,0 +1,67 @@
+@* What every reading and setting means, where the math comes from, and how to get help: the apps' About page. *@
+<div class="sheet">
+    <header>
+        <h2>@Loc.T("about.title")</h2>
+        <button class="btn" @onclick="OnClose">@Loc.T("common.done")</button>
+    </header>
+    <div class="scroll">
+        <div class="content">
+            <h1>Chaos</h1>
+            <div class="muted">@Loc.F("about.version", Version, "web") </div>
+            <p>@Loc.T("about.intro")</p>
+            <p class="muted">@Loc.T("about.web")</p>
+            <a class="support" href="@SupportUrl" target="_blank" rel="noopener">@Loc.T("about.support")</a>
+            <div class="muted" style="margin-top:4px">@Loc.T("about.supportNote")</div>
+
+            <h3>@Loc.T("about.readings")</h3>
+            <div class="muted">@Loc.T("about.readingsNote")</div>
+            @Item("about.time.title", "about.time")
+            @Item("about.lyapunov.title", "about.lyapunov")
+            @Item("about.apart.title", "about.apart")
+            @Item("about.lost.title", "about.lost")
+            @Item("about.energy.title", "about.energy")
+            @Item("about.chart.title", "about.chart")
+
+            <h3>@Loc.T("settings.title")</h3>
+            @Item("about.shadows.title", "about.shadows")
+            @Item("about.epsilon.title", "about.epsilon")
+            @Item("about.speed.title", "about.speed")
+            @Item("about.trail.title", "about.trail")
+            @Item("about.integrator.title", "about.integrator")
+            @Item("settings.chart", "about.chartSetting")
+            @Item("settings.shadowTrails", "about.shadowTrails")
+            @Item("settings.music", "about.music.web")
+            @Item("settings.language", "about.language.web")
+
+            <h3>@Loc.T("about.controls")</h3>
+            <p>@Loc.T("about.controlsText")</p>
+
+            <h3>@Loc.T("about.math")</h3>
+            <p>@Loc.T("about.mathText")</p>
+
+            <h3>@Loc.T("about.kinds")</h3>
+            <p>@Loc.T("about.kindsText")</p>
+
+            <h3>@Loc.T("about.musicTitle")</h3>
+            <p>@Loc.T("about.musicText1")</p>
+            <p>@Loc.T("about.musicText2")</p>
+
+            <h3>@Loc.T("about.privacy")</h3>
+            <p>@Loc.T("about.privacyText")</p>
+        </div>
+    </div>
+</div>
+
+@code {
+    public const string SupportUrl = "https://github.com/kosmidiselias/ThreeBody/issues";
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private static string Version => typeof(AboutSheet).Assembly.GetName().Version?.ToString(2) ?? "1.0";
+
+    private static RenderFragment Item(string title, string text) => __builder =>
+    {
+        <div class="item-title">@Loc.T(title)</div>
+        <div class="item">@Loc.T(text)</div>
+    };
+}

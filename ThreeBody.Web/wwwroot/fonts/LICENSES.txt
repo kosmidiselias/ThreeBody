@@ -1,0 +1,13 @@
+Fonts used by the Chaos web app
+
+OpenSans-Regular.ttf, OpenSans-Semibold.ttf
+  Open Sans. Digitized data copyright (c) 2010-2011, Google Corporation.
+  Licensed under the Apache License, Version 2.0:
+  http://www.apache.org/licenses/LICENSE-2.0
+
+NotoSansSC-Subset.otf
+  A subset of Noto Sans CJK SC holding only the characters the app's Chinese text uses
+  (made with fontTools). (c) 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font
+  Name 'Source'. Licensed under the SIL Open Font License, Version 1.1:
+  https://openfontlicense.org
+  Original font: https://github.com/notofonts/noto-cjk

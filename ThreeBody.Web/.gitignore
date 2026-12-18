@@ -1,0 +1,4 @@
+# Copied from the MAUI app at build time (see ThreeBody.Web.csproj).
+wwwroot/music.m4a
+wwwroot/fonts/OpenSans-*.ttf
+wwwroot/img/ic_*.svg

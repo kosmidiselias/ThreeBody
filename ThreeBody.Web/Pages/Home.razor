@@ -1,0 +1,117 @@
+@implements IDisposable
+
+<PageTitle>Chaos · kosmilab</PageTitle>
+
+@if (_settings is null)
+{
+    <div class="boot"><div class="boot-title">Chaos</div><div class="boot-sub">kosmilab</div></div>
+}
+else
+{
+    <div class="app">
+        <div class="stage" @onpointerdown="OnPointerDown" @onpointermove="OnPointerMove" @onpointerup="OnPointerUp"
+             @onpointercancel="OnPointerCancel" @onpointerleave="OnPointerCancel" @onwheel="OnWheel" @onwheel:preventDefault="true"
+             @oncontextmenu:preventDefault="true">
+            @if (_webGL)
+            {
+                <SKGLView OnPaintSurface="PaintGL" EnableRenderLoop="true" />
+            }
+            else
+            {
+                <SKCanvasView OnPaintSurface="PaintCpu" EnableRenderLoop="true" />
+            }
+
+            @if (_introDone && _settings.ShowInfo)
+            {
+                var s = Scenario;
+                <div class="hud">
+                    <div class="title">@Loc.Title(s, _settings.Seed)</div>
+                    <div class="kind" style="color:@KindColor(s)">@HudText.Behaviour(s)</div>
+                    <div class="desc">@Loc.Description(s)</div>
+                    <div class="line">@HudText.Time(_exp, _settings.Speed, _running, withPeriod: true)</div>
+                    <div class="line">@HudText.Lyapunov(_exp)</div>
+                    <div class="line">@HudText.Shadows(_exp)</div>
+                    @{ var (prediction, lost) = HudText.Prediction(_exp); }
+                    <div class="line lost" style="color:@(lost ? "var(--coral)" : "var(--green)")">@prediction</div>
+                    <div class="small">@HudText.Energy(_exp)</div>
+                </div>
+            }
+
+            @if (_showSettings)
+            {
+                <div class="settings" @onpointerdown:stopPropagation="true" @onwheel:stopPropagation="true">
+                    <header>
+                        <h2>@Loc.T("settings.title")</h2>
+                        <button class="btn" @onclick="() => _sheet = Sheet.About">@Loc.T("settings.about")</button>
+                        <button class="btn" @onclick="CloseSettings">@Loc.T("common.done")</button>
+                    </header>
+                    <label>@Loc.F("settings.shadows", _settings.Shadows)
+                        <input type="range" min="0" max="24" step="1" value="@_settings.Shadows" @oninput="e => { _settings.Shadows = Int(e); }" @onchange="_ => RestartIfChanged()" /></label>
+                    <label>@Loc.F("settings.epsilon", _settings.EpsilonExponent)
+                        <input type="range" min="-14" max="-2" step="1" value="@_settings.EpsilonExponent" @oninput="e => { _settings.EpsilonExponent = Int(e); }" @onchange="_ => RestartIfChanged()" /></label>
+                    <label>@Loc.F("settings.speed", _settings.Speed.ToString("0.##", Loc.Culture))
+                        <input type="range" min="-1" max="1.3" step="0.01" value="@Math.Log10(_settings.Speed).ToString(System.Globalization.CultureInfo.InvariantCulture)" @oninput="OnSpeedSlider" @onchange="_ => Save()" /></label>
+                    <label>@(_settings.TrailPoints == 0 ? Loc.T("settings.trails.off") : Loc.F("settings.trails", _settings.TrailPoints))
+                        <input type="range" min="0" max="6000" step="100" value="@_settings.TrailPoints" @oninput="e => { _settings.TrailPoints = Int(e); }" @onchange="_ => Save()" /></label>
+                    <label>@Loc.T("settings.integrator")
+                        <select value="@((int)_settings.Integrator)" @onchange="OnIntegrator">
+                            <option value="@((int)IntegratorKind.DormandPrince)">@Loc.T("settings.integrator.rk")</option>
+                            <option value="@((int)IntegratorKind.Yoshida)">@Loc.T("settings.integrator.symplectic")</option>
+                        </select></label>
+                    <label class="toggle">@Loc.T("settings.chart") <input type="checkbox" checked="@_settings.ShowChart" @onchange="e => { _settings.ShowChart = (bool)e.Value!; Save(); }" /></label>
+                    <label class="toggle">@Loc.T("settings.shadowTrails") <input type="checkbox" checked="@_settings.ShowShadowTrails" @onchange="e => { _settings.ShowShadowTrails = (bool)e.Value!; Save(); }" /></label>
+                    <label class="toggle">@Loc.T("settings.music") <input type="checkbox" checked="@_settings.Music" @onchange="OnMusic" /></label>
+                    <label>@Loc.T("settings.language")
+                        <select value="@(_settings.Language ?? "")" @onchange="OnLanguage">
+                            <option value="">@Loc.T("settings.language.auto")</option>
+                            @foreach (var (lang, name) in Loc.Languages)
+                            {
+                                <option value="@lang">@name</option>
+                            }
+                        </select></label>
+                    <div class="note">@Loc.T("settings.note")</div>
+                </div>
+            }
+        </div>
+
+        <nav class="bar">
+            <button class="name" @onclick="() => _sheet = Sheet.Systems">@Loc.Name(Scenario)  ▾</button>
+            <button class="icon @(_settings.ShowInfo ? "" : "dim")" title="@Loc.T("a11y.info")" aria-label="@Loc.T("a11y.info")" @onclick="ToggleInfo"><img src="img/ic_info.svg" alt="" /></button>
+            <button class="icon" title="@Loc.T("a11y.math")" aria-label="@Loc.T("a11y.math")" @onclick="() => _sheet = Sheet.Math"><img src="img/ic_math.svg" alt="" /></button>
+            <button class="icon speed" title="@Loc.T("a11y.slower")" aria-label="@Loc.T("a11y.slower")" @onclick="() => SetSpeed(_settings.Speed / 1.5)"><img src="img/ic_slower.svg" alt="" /></button>
+            <button class="icon" title="@Loc.T("a11y.play")" aria-label="@Loc.T("a11y.play")" @onclick="() => _running = !_running"><img src="img/@(_running ? "ic_pause.svg" : "ic_play.svg")" alt="" /></button>
+            <button class="icon speed" title="@Loc.T("a11y.faster")" aria-label="@Loc.T("a11y.faster")" @onclick="() => SetSpeed(_settings.Speed * 1.5)"><img src="img/ic_faster.svg" alt="" /></button>
+            <button class="icon" title="@Loc.T("a11y.restart")" aria-label="@Loc.T("a11y.restart")" @onclick="Restart"><img src="img/ic_restart.svg" alt="" /></button>
+            <button class="icon" title="@Loc.T("a11y.settings")" aria-label="@Loc.T("a11y.settings")" @onclick="ToggleSettings"><img src="img/ic_settings.svg" alt="" /></button>
+        </nav>
+
+        @switch (_sheet)
+        {
+            case Sheet.About:
+                <AboutSheet OnClose="() => _sheet = Sheet.None" />
+                break;
+            case Sheet.Math:
+                <MathSheet Scenario="Scenario" Seed="_settings.Seed" OnClose="() => _sheet = Sheet.None" />
+                break;
+            case Sheet.Systems:
+                <div class="sheet">
+                    <header>
+                        <h2>@Loc.T("pick.title")</h2>
+                        <button class="btn" @onclick="() => _sheet = Sheet.None">@Loc.T("common.cancel")</button>
+                    </header>
+                    <div class="scroll">
+                        <div class="list">
+                            @foreach (var s in Scenarios.All)
+                            {
+                                <button class="@(s.Id == Scenario.Id ? "current" : "")" @onclick="() => Pick(s)">
+                                    @Loc.Name(s)
+                                    <span class="kind">@HudText.Behaviour(s)</span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                </div>
+                break;
+        }
+    </div>
+}

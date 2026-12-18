@@ -1,0 +1,45 @@
+@* The math behind one system: theory, the exact starting numbers, and its sources (in English, as in the apps). *@
+<div class="sheet">
+    <header>
+        <h2>@Loc.T("math.title")</h2>
+        <button class="btn" @onclick="OnClose">@Loc.T("common.done")</button>
+    </header>
+    <div class="scroll">
+        <div class="content" lang="en">
+            <h1>@Loc.Title(Scenario, Seed)</h1>
+            <div class="muted" lang="@Loc.Code">@Loc.Description(Scenario)</div>
+            @if (Loc.T("math.englishNote") is { Length: > 0 } note)
+            {
+                <div class="muted" lang="@Loc.Code" style="font-style:italic;margin-top:6px">@note</div>
+            }
+            @foreach (var block in ScenarioMath.For(Scenario, Seed))
+            {
+                switch (block)
+                {
+                    case MathHeading h: <h3>@h.Text</h3> break;
+                    case MathText t: <p>@t.Text</p> break;
+                    case MathFormula f: <div class="formula">@f.Text</div> break;
+                    case MathValues v:
+                        <table class="values">
+                            @foreach (var (name, value) in v.Rows)
+                            {
+                                <tr><td>@name</td><td>@value</td></tr>
+                            }
+                        </table>
+                        break;
+                    case MathLink link:
+                        <a class="source" href="@link.Url" target="_blank" rel="noopener" title="@Loc.T("math.linkHint")">
+                            <span>@link.Citation</span><u>@link.Url</u>
+                        </a>
+                        break;
+                }
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Scenario Scenario { get; set; } = null!;
+    [Parameter] public int Seed { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+}
