@@ -19,7 +19,9 @@ public static class Readout
         if (sec < 120) return $"{(days * 86400).ToString("0.0", Culture)} s";
         if (sec < 7200) return $"{(days * 1440).ToString("0.0", Culture)} min";
         if (sec < 172800) return $"{(days * 24).ToString("0.0", Culture)} h";
-        return Math.Abs(days) < 730 ? Loc.F("unit.days", days.ToString("0.0", Culture)) : Loc.F("unit.years", (days / 365.25).ToString("0.00", Culture));
+        if (Math.Abs(days) < 730) return Loc.F("unit.days", days.ToString("0.0", Culture));
+        double years = days / 365.25;
+        return Loc.F("unit.years", years.ToString(Math.Abs(years) < 100 ? "0.00" : "#,0", Culture));
     }
 
     /// <summary>How much simulated time passes each real second, for real systems ("58.1 days per second", "real time").</summary>
@@ -29,7 +31,7 @@ public static class Readout
     /// <summary>A distance: a plain number, or nm … au for real systems.</summary>
     public static string Length(Scenario s, double l)
     {
-        if (s.Units is not { } u) return Number(l);
+        if (s.Units is not { } u || u.LengthKm <= 0) return Number(l);
         double km = l * u.LengthKm;
         if (km < 1e-9) return $"{(km * 1e12).ToString("0.###", Culture)} nm";
         if (km < 1e-6) return $"{(km * 1e9).ToString("0.###", Culture)} µm";
@@ -46,7 +48,11 @@ public static class Readout
         double unitSeconds = u.TimeDays * 86400;
         if (unitSeconds < 3600) return Loc.F("unit.perSecond", (lambda / unitSeconds).ToString(format, Culture));
         if (u.TimeDays < 30) return Loc.F("unit.perDay", (lambda / u.TimeDays).ToString(format, Culture));
-        return Loc.F("unit.perYear", (lambda * 365.25 / u.TimeDays).ToString(format, Culture));
+        double perYear = lambda * 365.25 / u.TimeDays;
+        // The asteroid's errors grow over thousands of years: per year the number would round to 0.000.
+        return Math.Abs(perYear) >= 0.01 || perYear == 0
+            ? Loc.F("unit.perYear", perYear.ToString(format, Culture))
+            : Loc.F("unit.perKyr", (perYear * 1000).ToString(format, Culture));
     }
 
     /// <summary>The shadows' separation: a length, or an angle in degrees for a spinning body (Hyperion).</summary>

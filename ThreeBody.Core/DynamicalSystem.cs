@@ -47,6 +47,12 @@ public abstract class DynamicalSystem(double[] state)
     /// <summary>How far apart two copies of this system are, as the shadows' separation: by default the RMS distance between corresponding points.</summary>
     public virtual double DistanceTo(DynamicalSystem other) => PositionSeparation(this, other);
 
+    /// <summary>
+    /// False while two nearby copies cannot be compared fairly: a billiard ball and its twin bounce a hair's breadth
+    /// apart in time, and in between their velocities point opposite ways. Lyapunov's estimate waits for the next frame.
+    /// </summary>
+    public virtual bool ComparableWith(DynamicalSystem other) => true;
+
     /// <summary>True when <see cref="DistanceTo"/> is an angle (radians) rather than a length.</summary>
     public virtual bool SeparationIsAngle => false;
 
@@ -61,6 +67,12 @@ public abstract class DynamicalSystem(double[] state)
 
     /// <summary>The point that point <paramref name="i"/> hangs from (a pendulum rod is drawn between them), or null.</summary>
     public virtual (double X, double Y)? Anchor(int i) => null;
+
+    /// <summary>False when the points' paths are not worth drawing (Lorenz-96's sites only move in and out along a line).</summary>
+    public virtual bool HasTrails => true;
+
+    /// <summary>How big the points are drawn, relative to the usual size (smaller for a system of many points).</summary>
+    public virtual double PointSize => 1;
 
     /// <summary>The angle of point <paramref name="i"/>'s long axis if it is drawn as an elongated body (Hyperion), or null.</summary>
     public virtual double? Orientation(int i) => null;

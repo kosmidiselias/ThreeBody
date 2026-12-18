@@ -26,12 +26,24 @@ public interface IIntegrator
     IIntegrator CloneSettings();
 }
 
+/// <summary>
+/// A system that moves itself exactly, with no numerical integration: a billiard ball runs in straight lines between
+/// bounces. Every integrator hands such a system over to <see cref="FlowTo"/>.
+/// </summary>
+public interface IExactFlow
+{
+    /// <summary>Moves the system to time <paramref name="tEnd"/>, calling <paramref name="onStep"/> at every event (a bounce) and at the end.</summary>
+    void FlowTo(double tEnd, Action<DynamicalSystem>? onStep);
+}
+
 public static class Integrators
 {
-    public static IIntegrator Create(IntegratorKind kind, double fixedStep = 1e-3) => kind switch
+    /// <param name="relTol">Relative error allowed per step of the adaptive method.</param>
+    /// <param name="maxStep">Largest step of the adaptive method, in time units.</param>
+    public static IIntegrator Create(IntegratorKind kind, double fixedStep = 1e-3, double relTol = 1e-12, double maxStep = 0.02) => kind switch
     {
         IntegratorKind.Yoshida => new Yoshida4(fixedStep),
-        _ => new DormandPrince45(),
+        _ => new DormandPrince45(relTol, relTol * 1e-2, maxStep),
     };
 }
 
@@ -81,6 +93,7 @@ public sealed class DormandPrince45 : IIntegrator
 
     public bool AdvanceTo(DynamicalSystem sys, double tEnd, int maxSteps, Action<DynamicalSystem>? onStep = null)
     {
+        if (sys is IExactFlow exact) { exact.FlowTo(tEnd, onStep); return true; }
         var y = sys.State;
         int n = y.Length;
         Ensure(n);
@@ -167,6 +180,7 @@ public sealed class Yoshida4 : IIntegrator
 
     public bool AdvanceTo(DynamicalSystem system, double tEnd, int maxSteps, Action<DynamicalSystem>? onStep = null)
     {
+        if (system is IExactFlow exact) { exact.FlowTo(tEnd, onStep); return true; }
         // A drift–kick scheme needs positions, velocities and forces; it is made for systems that conserve energy.
         if (system is not NBodySystem sys) throw new NotSupportedException("The symplectic integrator works only for bodies under gravity.");
         int n = sys.Count;

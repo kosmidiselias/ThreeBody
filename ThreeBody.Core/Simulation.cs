@@ -147,6 +147,7 @@ public sealed class Simulation
     private void Record(DynamicalSystem sys)
     {
         if (Frames is { } f && sys.Time - f.LastTime >= f.Interval) f.Add(sys);
+        if (!sys.HasTrails) return;
         double s2 = TrailSpacing * TrailSpacing;
         for (int i = 0; i < sys.Count; i++)
         {

@@ -31,7 +31,7 @@ public sealed class ChaosExperiment
         var initial = scenario.Create(settings.Seed);
         Scenario = scenario;
         // The symplectic integrator is for bodies under gravity only; anything else always uses Runge–Kutta.
-        Settings = initial is NBodySystem ? settings : settings with { Integrator = IntegratorKind.DormandPrince };
+        Settings = initial is NBodySystem && scenario.AllowSymplectic ? settings : settings with { Integrator = IntegratorKind.DormandPrince };
 
         InitialExtent = Math.Max(initial.Extent(), 1e-6);
         Threshold = 0.1 * initial.PredictionScale;
@@ -85,7 +85,7 @@ public sealed class ChaosExperiment
     public double RelativeEnergyError =>
         Math.Abs((Primary.System.Energy() - InitialEnergy) / (InitialEnergy == 0 ? 1 : InitialEnergy));
 
-    private IIntegrator NewIntegrator() => Integrators.Create(Settings.Integrator, Settings.FixedStep);
+    private IIntegrator NewIntegrator() => Integrators.Create(Settings.Integrator, Settings.FixedStep, Scenario.Tolerance, Scenario.MaxStep);
 
     /// <summary>Advances every system by <paramref name="dt"/> time units.</summary>
     public void Advance(double dt)
@@ -171,6 +171,7 @@ public sealed class LyapunovEstimator
     {
         _integrator.AdvanceTo(_twin, reference.Time, maxSteps);
         if (Math.Abs(_twin.Time - reference.Time) > 1e-9) return;
+        if (!reference.ComparableWith(_twin)) return;
 
         double d = DynamicalSystem.PhaseSeparation(reference, _twin);
         if (d <= 0 || double.IsNaN(d)) return;

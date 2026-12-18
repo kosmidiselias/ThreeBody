@@ -101,6 +101,28 @@ public static class ScenarioSources
                 Doi("O. E. Rössler, An equation for continuous chaos. Phys. Lett. A 57, 397 (1976)", "10.1016/0375-9601(76)90101-8"),
                 Sprott,
             ],
+            "kirkwood" =>
+            [
+                Doi("J. Wisdom, Chaotic behavior and the origin of the 3/1 Kirkwood gap. Astron. J. 87, 577 (1982)", "10.1086/113132"),
+                Doi("J. Wisdom, Chaotic behavior in the Solar System: the 3/1 Kirkwood gap. Icarus 56, 51 (1983)", "10.1016/0019-1035(83)90127-6"),
+                Doi("J. Wisdom, Meteorites may follow a chaotic route to Earth. Nature 315, 731 (1985)", "10.1038/315731a0"),
+                Doi("M. Lecar, F. A. Franklin, M. J. Holman & N. W. Murray, Chaos in the Solar System. Annu. Rev. Astron. Astrophys. 39, 581 (2001)", "10.1146/annurev.astro.39.1.581"),
+                new("JPL Solar System Dynamics, approximate positions of the planets (E. M. Standish)", "https://ssd.jpl.nasa.gov/planets/approx_pos.html"),
+                new("JPL Solar System Dynamics, astrodynamic parameters (DE440 masses)", "https://ssd.jpl.nasa.gov/astro_par.html"),
+                Park,
+            ],
+            "lorenz96" =>
+            [
+                Doi("E. N. Lorenz, Predictability – a problem partly solved. In Predictability of Weather and Climate, Cambridge University Press, 40 (2006); first given at ECMWF in 1995", "10.1017/CBO9780511617652.004"),
+                Doi("E. N. Lorenz & K. A. Emanuel, Optimal sites for supplementary weather observations: simulation with a small model. J. Atmos. Sci. 55, 399 (1998)", "10.1175/1520-0469(1998)055<0399:OSFSWO>2.0.CO;2"),
+                Doi("A. Karimi & M. R. Paul, Extensive chaos in the Lorenz-96 model. Chaos 20, 043105 (2010)", "10.1063/1.3496397"),
+            ],
+            "stadium" =>
+            [
+                Doi("L. A. Bunimovich, On the ergodic properties of nowhere dispersing billiards. Commun. Math. Phys. 65, 295 (1979)", "10.1007/BF01197884"),
+                Doi("G. Benettin & J.-M. Strelcyn, Numerical experiments on the free motion of a point mass moving in a plane convex region: stochastic transition and entropy. Phys. Rev. A 17, 773 (1978)", "10.1103/PhysRevA.17.773"),
+                Doi("S. W. McDonald & A. N. Kaufman, Spectrum and eigenfunctions for a Hamiltonian with stochastic trajectories. Phys. Rev. Lett. 42, 1189 (1979)", "10.1103/PhysRevLett.42.1189"),
+            ],
             "lorenz" =>
             [
                 Doi("E. N. Lorenz, Deterministic nonperiodic flow. J. Atmos. Sci. 20, 130 (1963)", "10.1175/1520-0469(1963)020<0130:DNF>2.0.CO;2"),
@@ -110,8 +132,8 @@ public static class ScenarioSources
             ],
             _ => [],
         });
-        list.Add(DormandPrince);
-        if (s.IsBodies) list.Add(Yoshida);
+        if (s.Id != "stadium") list.Add(DormandPrince); // the billiard is solved exactly
+        if (s.IsBodies && s.AllowSymplectic) list.Add(Yoshida);
         list.Add(Benettin);
         return list;
     }

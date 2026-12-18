@@ -58,7 +58,8 @@ public static class HudText
     /// <summary>The energy check, or for a system without energy how fast it squeezes phase space, then the integrator.</summary>
     public static string Energy(ChaosExperiment exp)
     {
-        string method = Loc.T(exp.Settings.Integrator == IntegratorKind.DormandPrince ? "hud.method.rk" : "hud.method.symplectic");
+        string method = Loc.T(exp.Primary.System is IExactFlow ? "hud.method.exact"
+            : exp.Settings.Integrator == IntegratorKind.DormandPrince ? "hud.method.rk" : "hud.method.symplectic");
         var system = exp.Primary.System;
         string text = system.ConservesEnergy
             ? Loc.F("hud.drift", Loc.Phrase(system.EnergyName), Readout.Number(exp.RelativeEnergyError))

@@ -75,6 +75,16 @@ public static class Kepler
             var (ux, uy, uz) = sys.Velocity3(i);
             m += mi; x += mi * px; y += mi * py; z += mi * pz; vx += mi * ux; vy += mi * uy; vz += mi * uz;
         }
-        return (m, (x / m, y / m, z / m), (vx / m, vy / m, vz / m));
+        if (m > 0) return (m, (x / m, y / m, z / m), (vx / m, vy / m, vz / m));
+        // Massless bodies (the Kirkwood asteroid): their plain average.
+        int n = bodies.Length;
+        x = y = z = vx = vy = vz = 0;
+        foreach (int i in bodies)
+        {
+            var (px, py, pz) = sys.Position3(i);
+            var (ux, uy, uz) = sys.Velocity3(i);
+            x += px; y += py; z += pz; vx += ux; vy += uy; vz += uz;
+        }
+        return (0, (x / n, y / n, z / n), (vx / n, vy / n, vz / n));
     }
 }

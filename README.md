@@ -17,7 +17,10 @@ away. They are drawn as faint dots and trails.
   shadows fly off on their own paths.
 * The **spacecraft** between Earth and the Moon and **Hyperion's tumble** are chaos in the real Solar System; the
   **double pendulum** is the same physics on a desk, and **a star in a galaxy** (Hénon–Heiles) shows regular and
-  chaotic orbits at the same energy.
+  chaotic orbits at the same energy. The **asteroid in the 3:1 Kirkwood gap** shows why the asteroid belt has gaps:
+  its chaotic orbit stretches until it crosses Mars's.
+* The **stadium billiard** is chaos with no forces at all, a ball bouncing on a stadium-shaped table, and
+  **Lorenz-96** is Lorenz's toy atmosphere, which shows why weather forecasts stop at about two weeks.
 * The **Lorenz attractor** is there for comparison: chaos that is not gravity. Its shadows separate just as fast, but
   they stay on the attractor's two wings (see below). **Rössler's attractor**, **Chua's circuit** and **Ueda's driven
   spring** are three more attractors, from chemistry-inspired equations, electronics and mechanics.
@@ -38,6 +41,9 @@ Predictability horizons measured from a 10⁻⁸ start (see `ThreeBody.Tests`):
 | Spacecraft, Earth and Moon (Arenstorf orbit) | unstable periodic | 150 days (2 orbits) |
 | Hyperion's tumble | chaotic spin | 570 days (Lyapunov time ≈ 30 days) |
 | Star in a galaxy (Hénon–Heiles, E = 1/8) | chaotic | t ≈ 517 |
+| Asteroid in the 3:1 Kirkwood gap | chaotic, slow (λ ≈ 0.12 per 1,000 years) | not within 200,000 years; crosses Mars's orbit after 12,390 years |
+| Stadium billiard (comparison) | chaotic | t ≈ 41 (about 20 bounces) |
+| Lorenz-96 weather (K = 40, F = 8) | chaotic, dissipative | 34.5 days (6.9 units) |
 | Double pendulum | chaotic | 24 s |
 | Driven spring (Ueda, comparison) | chaotic, dissipative | t ≈ 254 |
 | Chua's circuit (comparison) | chaotic, dissipative | t ≈ 60 |
@@ -49,8 +55,9 @@ Predictability horizons measured from a 10⁻⁸ start (see `ThreeBody.Tests`):
 
 Figure-eight (Chenciner–Montgomery), Lagrange triangle (on elliptic orbits; no system moves on circles), Pythagorean problem (Burrau), the Šuvakov–Dmitrašinović orbits
 Butterfly I, Moth I, Yin-yang Ia, Dragonfly and Goggles, the real Sun, Earth and Moon, a spacecraft between Earth and
-the Moon, Hyperion's chaotic spin, a star in a galaxy, random bound triples (Restart gives a new one), and, for
-comparison, a double pendulum, Ueda's driven spring, Chua's circuit, and the Rössler and Lorenz attractors.
+the Moon, Hyperion's chaotic spin, an asteroid in the 3:1 Kirkwood gap, a star in a galaxy, random bound triples
+(Restart gives a new one), and, for comparison, a stadium billiard, a double pendulum, Ueda's driven spring, Chua's
+circuit, the Rössler and Lorenz attractors, and Lorenz-96 weather.
 
 Everything on screen is the real Newtonian solution (in 3D; the view looks down on the orbital plane), not an
 animation, and no value is rounded or invented:
@@ -81,6 +88,19 @@ animation, and no value is rounded or invented:
 * The **star in a galaxy** uses Hénon & Heiles' potential (1964), V = ½(x² + y²) + x²y − y³/3, at their energy 1/8,
   starting on their surface of section in the chaotic region (λ ≈ 0.06; at y = 0.3 the same energy is regular). The
   curve the star cannot cross is computed from its energy; the dashed triangle joins the three escape saddles (V = 1/6).
+* The **Kirkwood-gap asteroid** (`KirkwoodGap.cs`) is Wisdom's planar elliptic restricted three-body problem: the Sun
+  and Jupiter on Jupiter's J2000 mean orbit (JPL's approximate planetary elements), Jupiter's mass from the DE440
+  GM of the Jupiter system, and a massless asteroid at a = 0.481 a_J, e = 0.05 (the example of Lecar et al. 2001).
+  Out of 48 starting angles the app uses one that is chaotic over 500,000 years (λ ≈ 0.12 per 1,000 years) and whose
+  perihelion first comes inside Mars's aphelion after 12,390 years. It runs at a tolerance of 10⁻⁹, checked to give
+  the same eccentricity history as 10⁻¹² over 30,000 years, so about 400 years pass each second.
+* The **stadium billiard** (`StadiumBilliard.cs`, Bunimovich 1979) is solved exactly: straight lines between bounces,
+  each bounce found by solving for where the line meets the wall. A = R = 1, starting at (0.5, 0.3) at 40°;
+  λ ≈ 0.43 per unit time (0.93 per bounce), and on a round table, as a check, λ ≈ 0.
+* **Lorenz-96** (`Lorenz96.cs`): dX_k/dt = (X_{k+1} − X_{k−2})X_{k−1} − X_k + F with K = 40 and F = 8, one time unit
+  = 5 days (Lorenz & Emanuel 1998), starting from the calm state X = F with one place nudged by 0.01. The app
+  measures λ = 1.69 per unit (errors double every 2.05 days), matching Karimi & Paul (2010), and a climate
+  spread of 3.64, from which the 10 % prediction threshold is taken.
 * **Rössler** (1976): a = b = 0.2, c = 5.7. The app measures ⟨x⟩ = 0.177 on the attractor, so the mean divergence
   a − c + ⟨x⟩ = −5.323 matches the sum of Sprott's Lyapunov exponents (0.0714 + 0 − 5.3943); its own λ is 0.070.
 * **Chua's circuit**: the dimensionless equations and the values {α, β, m₀, m₁} = {9, 14 2/7, −1/7, 2/7} of Chua,

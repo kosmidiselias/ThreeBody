@@ -65,5 +65,8 @@ public static class SolarSystem
     }
 }
 
-/// <summary>What one length unit and one time unit are in the real world.</summary>
+/// <summary>
+/// What one length unit and one time unit are in the real world. A <paramref name="LengthKm"/> of 0 means the lengths
+/// are not distances (Lorenz-96's variables) and are shown as plain numbers.
+/// </summary>
 public sealed record PhysicalUnits(double LengthKm, double TimeDays);

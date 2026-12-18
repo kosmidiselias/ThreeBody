@@ -31,8 +31,11 @@ public static class ScenarioMath
 
     private static IReadOnlyList<MathBlock> Body(Scenario s, int seed)
     {
+        if (s.Id == "kirkwood") return Kirkwood(s, s.CreateBodies(seed));
         switch (s.Create(seed))
         {
+            case Lorenz96 weather: return Weather(s, weather);
+            case StadiumBilliard ball: return Stadium(ball);
             case LorenzSystem lorenz: return Lorenz(lorenz);
             case HenonHeiles star: return Galaxy(star);
             case RosslerSystem rossler: return Rossler(rossler);
@@ -532,6 +535,262 @@ public static class ScenarioMath
                 "its drift shows the accuracy."),
         };
         b.AddRange(Chaos("the star's position", "10 % of the triangle's reach (1), so 0.1"));
+        return b;
+    }
+
+    private static IReadOnlyList<MathBlock> Kirkwood(Scenario s, NBodySystem sys)
+    {
+        double mJ = KirkwoodGap.JupiterMass, aJ = KirkwoodGap.JupiterA;
+        double aA = KirkwoodGap.AsteroidAOverJupiter * aJ;
+        double periodJ = 2 * Math.PI * Math.Sqrt(aJ * aJ * aJ / (1 + mJ)) * SolarSystem.TimeUnitDays / 365.25;
+        double eMars = 1 - KirkwoodGap.MarsAphelion / KirkwoodGap.ResonanceA;
+        var b = new List<MathBlock>
+        {
+            new MathHeading("Gaps in the asteroid belt"),
+            new MathText(
+                "In 1866 Daniel Kirkwood noticed that almost no asteroids go round the Sun in a third, two fifths or half " +
+                "of Jupiter's period. The emptiest of these Kirkwood gaps is at the 3:1 resonance: three asteroid orbits " +
+                "for each of Jupiter's. By Kepler's third law (period² ∝ a³) it lies at"),
+            new MathFormula("a = a_J (1/3)^{2/3} (1 + m_J)^{−1/3}"),
+            new MathValues(
+            [
+                ("Jupiter's period", $"{F(periodJ)} years"),
+                ("3:1 resonance", $"{F(KirkwoodGap.ResonanceA)} au"),
+            ]),
+            new MathText(
+                "A resonance alone does not empty a gap: Jupiter's tugs repeat at the same places on the orbit, but they " +
+                "could as well hold an asteroid in place. Jack Wisdom (1982, 1983) found the reason: inside the 3:1 " +
+                "resonance most orbits are chaotic, and the chaos is of a peculiar kind."),
+
+            new MathHeading("The model"),
+            new MathText(
+                "As in Wisdom's work, the Sun and Jupiter follow Jupiter's real, slightly elliptical orbit, and the " +
+                "asteroid is too light to pull on either: the planar elliptic restricted three-body problem. The app " +
+                "integrates Newton's equations for all three bodies, in astronomical units, solar masses and G = 1:"),
+            new MathFormula("r̈ᵢ = Σⱼ≠ᵢ G mⱼ (rⱼ − rᵢ) / |rⱼ − rᵢ|³"),
+            new MathText(
+                "with m_J the mass of the Jupiter system from JPL's DE440 (GM = 126,712,764.1 km³/s²), and Jupiter's " +
+                "elements for the year 2000 from JPL's tables of the planets' mean orbits. Mars's and Earth's orbits are " +
+                "drawn from the same tables for reference; they do not pull on anything."),
+            new MathValues(
+            [
+                ("m_J / m_Sun", R(mJ)),
+                ("Jupiter a, e", $"{R(aJ)} au, {R(KirkwoodGap.JupiterE)}"),
+            ]),
+
+            new MathHeading("What chaos does here"),
+            new MathText(
+                "The asteroid's orbit keeps its size, a stays close to 2.50 au, but its eccentricity e wanders. Wisdom found " +
+                "that a chaotic orbit can stay nearly round for long stretches and then, without warning, stretch out to " +
+                "e ≈ 0.35 for some thousands of years. Its closest point to the Sun, the perihelion"),
+            new MathFormula("q = a (1 − e)"),
+            new MathText(
+                "then comes inside the farthest point of Mars's orbit, and sooner or later Mars passes close enough to " +
+                "throw the asteroid out of the resonance. That is how the gap was emptied. In three dimensions (Wisdom " +
+                "1985) e can reach 0.6, which carries asteroids across Earth's orbit too: this is one route by which " +
+                "meteorites reach Earth."),
+            new MathValues(
+            [
+                ("Mars's aphelion", $"{F(KirkwoodGap.MarsAphelion)} au"),
+                ("Crossing it at a = 2.5 au needs", $"e > {F(eMars)}"),
+            ]),
+            new MathText(
+                "Watch the orbit's perihelion label: in this run the asteroid's perihelion first comes inside Mars's orbit " +
+                "after about 12,400 years (the app measures 12,390 years with the tolerance used on screen). Mars's own " +
+                "pull is not part of the model, so here the asteroid survives the crossing and its eccentricity keeps " +
+                "wandering."),
+
+            new MathHeading("Measuring chaos"),
+            new MathText(
+                "Shadows start with the asteroid moved ε = 10⁻⁸ au (1.5 km), and the twin of Benettin's method (1980) " +
+                "measures λ. Here chaos is slow: the app measures λ ≈ 0.12 per 1,000 years over 500,000 years for this " +
+                "orbit (about 0.15 after 200,000 years), so the twin's error grows by a factor e every 7,000 to 8,000 " +
+                "years. For starting angles whose orbits are regular, the measured λ keeps falling instead. The shadows " +
+                "part even more slowly and unevenly, mostly while the orbit is stretched: after 200,000 years they were " +
+                "only about 0.001 au (150,000 km) apart, far from Δ, 10 % of Jupiter's distance (about 0.5 au), so on " +
+                "screen the prediction is not lost. The eccentricity is the thing to watch."),
+            new MathText(
+                "Even so, 200,000 years is less than a twenty-thousandth of the age of the Solar System: chaos had ample " +
+                "time to clear the gap."),
+
+            new MathHeading("Starting values used"),
+            new MathText(
+                "The asteroid starts at a = 0.481 a_J with e = 0.05, the example orbit inside the resonance shown by " +
+                "Lecar et al. (2001). Its perihelion points opposite Jupiter's, and it starts 150° past it. The app tried " +
+                "48 such starts (perihelion every 90°, position every 30°) and picked this one because it is chaotic and " +
+                "crosses Mars's orbit early."),
+            new MathValues(
+            [
+                ("Asteroid a", $"{F(aA)} au"),
+                ("Asteroid e", R(KirkwoodGap.AsteroidE)),
+                ("Perihelion direction", $"Jupiter's + {R(KirkwoodGap.AsteroidVarpiFromJupiterDeg)}°"),
+                ("Mean anomaly", $"{R(KirkwoodGap.AsteroidMeanAnomalyDeg)}°"),
+                ("Jupiter's ϖ, L (2000)", $"{R(KirkwoodGap.JupiterVarpiDeg)}°, {R(KirkwoodGap.JupiterLDeg)}°"),
+            ]),
+
+            new MathHeading("What is left out"),
+            new MathText(
+                "Saturn and the other planets, the orbits' tilts (Jupiter's is 1.3°), Mars's pull, and the slow push of " +
+                "sunlight on small asteroids (the Yarkovsky effect), which today feeds new asteroids into the resonance."),
+
+            new MathHeading("How the app solves it"),
+            new MathText(
+                "Adaptive Runge–Kutta (Dormand & Prince 1980). Tens of thousands of years have to pass on screen, so each " +
+                "step is held to 10⁻⁹ instead of 10⁻¹²: the app checked that over 30,000 years the asteroid's eccentricity " +
+                "follows the same path at 10⁻⁹, 10⁻¹⁰ and 10⁻¹² (it starts to differ at 10⁻⁸). The energy drift shown is the " +
+                "check. The symplectic method is not used here: its fixed step would make the run thousands of times slower."),
+        };
+        return b;
+    }
+
+    private static IReadOnlyList<MathBlock> Weather(Scenario s, Lorenz96 sys)
+    {
+        double days = Scenarios.Lorenz96DayLength;
+        const double Lambda1 = 1.69; // measured by the app (and in Karimi & Paul 2010)
+        var b = new List<MathBlock>
+        {
+            new MathHeading("Lorenz's model atmosphere"),
+            new MathText(
+                "Thirty years after his three-equation model, Edward Lorenz (1996) wrote down the simplest system he could " +
+                "find that behaves like the weather around a circle of latitude. K numbers X₁ … X_K stand for some " +
+                "quantity, such as temperature or wind, at K places evenly spaced around the circle:"),
+            new MathFormula("dX_k/dt = (X_{k+1} − X_{k−2}) X_{k−1} − X_k + F"),
+            new MathText(
+                "with the places joined into a ring (X₀ = X_K, X₋₁ = X_{K−1}, X_{K+1} = X₁). The product moves disturbances " +
+                "around the circle, the way wind carries weather (advection); −X_k damps them, as friction and heat loss " +
+                "do; and the constant F drives them, as the Sun does. Like Lorenz and Emanuel (1998) the app uses K = 40 " +
+                "and F = 8, and one time unit stands for 5 days."),
+
+            new MathHeading("What the ring shows"),
+            new MathText(
+                "Each of the 40 dots is one place, at its longitude, drawn farther out the larger its value; the dashed " +
+                "circle is X = 0. The bulges are waves that travel round the circle, like the weather systems that cross " +
+                "a continent."),
+
+            new MathHeading("Calm that cannot last"),
+            new MathText(
+                "With X = F everywhere nothing changes: every right-hand side is 0. But this calm is unstable for F = 8. " +
+                "The app starts there with place 1 raised by 0.01, and within about one time unit (5 days) the ring breaks " +
+                "into waves."),
+
+            new MathHeading("Energy in, energy out"),
+            new MathText(
+                "The advection term alone keeps the total ½ Σ X_k² fixed (summed round the ring its contributions cancel), " +
+                "so the energy only changes through forcing and damping:"),
+            new MathFormula("d/dt (½ Σ X_k²) = F Σ X_k − Σ X_k²"),
+            new MathText(
+                "Damping removes volume in the state space at the constant rate K: every small blob of 40-dimensional " +
+                "states shrinks by a factor e every 1/40 of a time unit (3 hours), so all runs end on the same attractor."),
+            new MathValues(
+            [
+                ("∇·f", R(sys.VolumeGrowthRate)),
+            ]),
+
+            new MathHeading("Measuring chaos"),
+            new MathText(
+                "Shadows start with one place's value changed by ε = 10⁻⁸, and the twin of Benettin's method (1980) " +
+                "measures λ. Over 2,000 time units the app measures"),
+            new MathValues(
+            [
+                ("λ", $"{F(Lambda1)} per unit = {F(Lambda1 / days)} per day"),
+                ("Errors double every", $"ln 2 / λ = {F(Math.Log(2) / Lambda1)} units = {F(Math.Log(2) / Lambda1 * days)} days"),
+            ]),
+            new MathText(
+                "Karimi and Paul (2010) measured the same λ for K = 40, F = 8. The forecast counts as lost when the shadows " +
+                "differ by 10 % of the weather's natural spread: over 100,000 time units the values have standard " +
+                "deviation " + F(Lorenz96.ClimateSpread) + " (mean 2.34), so Δ = " + F(0.1 * Lorenz96.ClimateSpread) +
+                ", reached after"),
+            new MathFormula("t ≈ (1/λ) ln(Δ / ε)"),
+            new MathText(
+                "With ε = 10⁻⁸, far smaller than any real measurement, that is about a month. Every tenfold improvement " +
+                "in the starting data adds only ln 10 / λ ≈ 7 days. This is why weather forecasts reach about two weeks " +
+                "and not further, and why weather services run ensembles of forecasts from slightly different starts, as " +
+                "the app does with its shadows. Lorenz-96 is still used to test new forecasting methods."),
+
+            new MathHeading("What is left out"),
+            new MathText(
+                "Almost everything about the real atmosphere: it is a caricature made to have the right kind of chaos, not " +
+                "the right weather. The 5-day time unit is Lorenz's scaling, not a measurement."),
+
+            new MathHeading("How the app solves it"),
+            new MathText(
+                "Adaptive Runge–Kutta (Dormand & Prince 1980), errors below 10⁻¹² per step."),
+
+            new MathHeading("Starting values used"),
+            new MathValues(
+            [
+                ("K, F", $"{sys.Count}, {R(sys.F)}"),
+                ("X₁", R(sys.State[0])),
+                ("X₂ … X₄₀", R(sys.State[1])),
+            ]),
+        };
+        return b;
+    }
+
+    private static IReadOnlyList<MathBlock> Stadium(StadiumBilliard sys)
+    {
+        const double LambdaStadium = 0.429, BouncesPerUnit = 0.460; // measured over 100,000 time units from the start used
+        var b = new List<MathBlock>
+        {
+            new MathHeading("A ball on a stadium-shaped table"),
+            new MathText(
+                "A ball rolls without friction at constant speed and bounces off the wall like light off a mirror: the " +
+                "angle out equals the angle in. If n is the wall's outward unit normal where it hits, the velocity " +
+                "changes by"),
+            new MathFormula("v′ = v − 2 (v·n) n"),
+            new MathText(
+                "The table is a stadium: two half-circles of radius R joined by straight walls of length 2A. The app uses " +
+                "A = R = 1 and speed 1."),
+
+            new MathHeading("Why a stadium and not a circle"),
+            new MathText(
+                "On a round table the ball's angular momentum about the centre never changes, so every path keeps the " +
+                "same angle to the wall at each bounce: regular motion, which never fills the table. Yakov Sinai (1970) " +
+                "had shown that tables with walls bulging inwards are chaotic, because they spread a bundle of paths apart. " +
+                "Leonid Bunimovich (1979) proved that walls curving outwards can do it too: a half-circle first focuses a " +
+                "bundle of parallel paths, but if the paths then travel far enough, past the focus, before the next curved " +
+                "wall, they come out spread apart. The straight walls give them that room."),
+            new MathText(
+                "So the stadium is chaotic for any A > 0, however short: almost every path eventually fills the whole " +
+                "table evenly (it is ergodic and mixing). Measured by the app:"),
+            new MathValues(
+            [
+                ("Stadium, A = R = 1: λ", $"{F(LambdaStadium)} per unit time"),
+                ("Bounces per unit time", F(BouncesPerUnit)),
+                ("λ per bounce", F(LambdaStadium / BouncesPerUnit)),
+                ("Circle, A = 0: λ", "0.0001 (zero within the measurement)"),
+            ]),
+            new MathText(
+                "Benettin and Strelcyn (1978) made the first such measurements on tables like this. Stadiums are also " +
+                "where quantum chaos was first studied (McDonald and Kaufman 1979): the standing waves of an electron or " +
+                "a microwave in a stadium-shaped cavity show the chaos of the classical ball."),
+
+            new MathHeading("Energy"),
+            new MathFormula("E = ½ |v|²"),
+            new MathText(
+                "Bounces only turn the velocity, so E never changes; on screen it stays at 0.5 to about 13 digits."),
+
+            new MathHeading("How the app solves it"),
+            new MathText(
+                "Exactly, with no step size at all: between bounces the ball moves in a straight line, so the app solves " +
+                "for where that line meets the wall (a linear equation for the straight walls, a quadratic one for the " +
+                "half-circles), moves the ball there and reflects it."),
+        };
+        b.Add(new MathText(
+            "From the centre at 30° the ball would follow a bow-tie path that repeats itself. Periodic paths on this " +
+            "table are unstable, so a tiny error still grows, but for its first 40 time units that one looks regular; " +
+            "the app starts the ball elsewhere."));
+        b.AddRange(Chaos("the ball's position", "10 % of the table's half-length (2), so 0.2"));
+        b.Add(new MathText(
+            "In Benettin's method the twin is compared with the ball only when both have bounced equally often: just " +
+            "before and after a bounce their velocities point opposite ways, which says nothing about chaos."));
+        b.Add(new MathHeading("Starting values used"));
+        b.Add(new MathValues(
+        [
+            ("A, R", $"{R(sys.A)}, {R(sys.R)}"),
+            ("Start", $"({R(sys.State[0])}, {R(sys.State[1])})"),
+            ("Direction", $"{R(Scenarios.StadiumAngleDeg)}° to the long axis"),
+        ]));
         return b;
     }
 

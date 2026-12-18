@@ -32,7 +32,16 @@ public sealed class NBodySystem : DynamicalSystem
     }
 
     public override NBodySystem Clone() =>
-        new((double[])Masses.Clone(), (double[])State.Clone(), Softening) { Time = Time };
+        new((double[])Masses.Clone(), (double[])State.Clone(), Softening) { Time = Time, Marks = Marks, Paths = Paths };
+
+    /// <summary>Fixed points to draw with the bodies (e.g. labels on planets' orbits).</summary>
+    public IReadOnlyList<Landmark> Marks { get; init; } = [];
+
+    /// <summary>Fixed curves to draw with the bodies (e.g. the orbits of Mars and Earth).</summary>
+    public IReadOnlyList<Outline> Paths { get; init; } = [];
+
+    public override IReadOnlyList<Landmark> Landmarks => Marks;
+    public override IReadOnlyList<Outline> Outlines => Paths;
 
     /// <summary>Gravitational accelerations for the positions in <paramref name="pos"/> (3N numbers).</summary>
     public void Accelerations(ReadOnlySpan<double> pos, Span<double> acc)

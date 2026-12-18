@@ -62,7 +62,7 @@ public sealed class SceneRenderer : IDisposable
     /// <summary>Radius in device-independent units: grows with the cube root of mass (constant density).</summary>
     public static float BodyRadius(DynamicalSystem system, int i)
     {
-        if (system is not NBodySystem sys) return 6f; // a state point (Lorenz) has no mass
+        if (system is not NBodySystem sys) return 6f * (float)system.PointSize; // a state point (Lorenz) has no mass
         double max = sys.Masses.Max();
         return (float)(3.5 + 5.5 * Math.Cbrt(sys.Masses[i] / max));
     }
@@ -91,7 +91,7 @@ public sealed class SceneRenderer : IDisposable
             {
                 var c = Col(i);
                 var head = MapP(sys.Position(i));
-                if (opt.ShowShadowTrails && shadowTrail > 1 && camera.FollowBody < 0)
+                if (opt.ShowShadowTrails && shadowTrail > 1 && camera.FollowBody < 0 && sys.HasTrails)
                     DrawTrail(canvas, shadow.Trails[i], shadowTrail, c, 1.0f * d, 70, head, Map, chunks: 6);
                 if (sys.Anchor(i) is { } anchor)
                 {
@@ -121,7 +121,7 @@ public sealed class SceneRenderer : IDisposable
         for (int i = 0; i < primary.Count; i++)
         {
             heads[i] = MapP(primary.Position(i));
-            if (opt.TrailPoints <= 1) continue;
+            if (opt.TrailPoints <= 1 || !primary.HasTrails) continue;
             if (relative)
             {
                 // Seen from the followed body: each path is drawn relative to where that body was at the same moment.

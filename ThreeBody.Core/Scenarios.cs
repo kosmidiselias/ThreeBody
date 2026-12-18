@@ -30,8 +30,8 @@ public sealed record Scenario(
     public NBodySystem CreateBodies(int seed = 0) =>
         Create(seed) as NBodySystem ?? throw new InvalidOperationException($"{Id} is not a system of bodies.");
 
-    /// <summary>Gravity at work (stars, planets, a spacecraft, Hyperion), as opposed to the pendulum and Lorenz comparisons.</summary>
-    public bool IsGravitational => Behaviour != Behaviour.Attractor && Id != "pendulum";
+    /// <summary>Gravity at work (stars, planets, a spacecraft, Hyperion), as opposed to the pendulum, billiard and attractor comparisons.</summary>
+    public bool IsGravitational => Behaviour != Behaviour.Attractor && Id is not ("pendulum" or "stadium");
 
     /// <summary>Freely moving bodies under their mutual gravity, integrated as an <see cref="NBodySystem"/>.</summary>
     public bool IsBodies => Create(1) is NBodySystem;
@@ -46,6 +46,18 @@ public sealed record Scenario(
 
     /// <summary>Two-body orbits worth marking with their closest and farthest points.</summary>
     public OrbitGuide[] Orbits { get; init; } = [];
+
+    /// <summary>
+    /// Relative error allowed per step of the adaptive Runge–Kutta method (10⁻¹² unless a system's time scale needs
+    /// fewer steps: the asteroid runs for tens of thousands of years).
+    /// </summary>
+    public double Tolerance { get; init; } = 1e-12;
+
+    /// <summary>Largest step of the adaptive method, in time units.</summary>
+    public double MaxStep { get; init; } = 0.02;
+
+    /// <summary>False where the fixed-step symplectic method would be far too slow (it is then never used).</summary>
+    public bool AllowSymplectic { get; init; } = true;
 }
 
 public static class Scenarios
@@ -115,6 +127,19 @@ public static class Scenarios
             Colors = [0xD9B38C],
         },
 
+        new("kirkwood", "Asteroid in a Kirkwood gap",
+            "Real Solar System chaos: an asteroid 2.50 au from the Sun, where it goes round three times for every orbit of Jupiter (the 3:1 resonance). Jack Wisdom showed in 1982 that such orbits are chaotic: they stay nearly round for long stretches, then stretch out until they cross Mars's orbit (dashed), and sooner or later Mars throws them out. That is why the asteroid belt has a gap here, and one way meteorites reach Earth. Jupiter follows its real orbit, about 400 years pass every second, and this asteroid first crosses Mars's orbit after about 12,400 years. Its chaos is slow: the shadows stay together far longer than anyone will watch.",
+            Behaviour.Chaotic, KirkwoodSpeed, null, 2,
+            _ => KirkwoodGap.Create())
+        {
+            Units = SolarSystem.Units,
+            Colors = [0xFFD166, 0xE0A86B, 0xD8D2C4],
+            Orbits = [new("Asteroid around the Sun", [0], [2], "perihelion", "aphelion")],
+            Tolerance = KirkwoodTolerance,
+            MaxStep = 2,
+            AllowSymplectic = false,
+        },
+
         new("galaxy", "A star in a galaxy",
             "One star orbiting inside a galaxy, in the potential Michel Hénon and Carl Heiles used in 1964 to ask whether stars obey a hidden third conservation law. They found that at low energy they do and the motion is regular, but at higher energy most orbits turn chaotic. This star has energy 1/8, where both kinds coexist, and starts in the chaotic part. It can never cross the solid curve (all its energy would be potential there); the dashed triangle is the edge it could escape through at energy 1/6.",
             Behaviour.Chaotic, 6.0, null, 0,
@@ -135,6 +160,14 @@ public static class Scenarios
         {
             Units = new PhysicalUnits(0.001, 1.0 / 86400),
             Colors = [0x4DD9FF, 0xFF6B6B],
+        },
+
+        new("stadium", "Stadium billiard",
+            "Not gravity, for comparison: a ball rolling without friction on a stadium-shaped table, bouncing off the walls like light off a mirror. Leonid Bunimovich proved in 1979 that this simple table is chaotic: the half-circles focus nearby paths, and the straight sides give them room to spread apart again. On a round table the motion would be perfectly regular. The ball moves exactly, with no approximation, and its shadows part after about 40 time units, some 20 bounces.",
+            Behaviour.Chaotic, 3.0, null, 0,
+            _ => StadiumBilliard.Start(StadiumHalfLength, StadiumRadius, StadiumX, StadiumY, StadiumAngleDeg * Math.PI / 180))
+        {
+            Colors = [0xFFE08A],
         },
 
         new("duffing", "Driven spring (Ueda)",
@@ -168,6 +201,15 @@ public static class Scenarios
         {
             Colors = [0xC59BFF],
         },
+
+        new("lorenz96", "Lorenz-96 weather",
+            "Edward Lorenz's 1996 toy atmosphere: 40 numbers stand for the weather at 40 places around a circle of latitude, each carried along by its neighbours like wind, damped, and driven by a constant forcing F = 8. Each dot is one place, drawn farther out the higher its value (the dashed circle is zero). It starts calm with one place nudged by 0.01 and breaks into travelling waves within about 5 days. Errors double about every 2 days (one time unit is 5 days), so even a start wrong by 10⁻⁸ gives a useless forecast after about a month: the reason forecasts stop at about two weeks.",
+            Behaviour.Attractor, 0.4, null, 0,
+            _ => Lorenz96.Calm(0.01))
+        {
+            Units = new PhysicalUnits(0, Lorenz96DayLength),
+            Colors = Enumerable.Repeat(0x7FD8FFu, Lorenz96.Sites).ToArray(),
+        },
     ];
 
     // ── Spacecraft between Earth and the Moon (circular restricted three-body problem)
@@ -200,6 +242,19 @@ public static class Scenarios
     // x = 0 at y = −0.1 with ẏ = 0, in the chaotic sea (the app measures λ ≈ 0.06; from y = 0.3 at the same energy the
     // orbit is regular, λ < 10⁻³).
     public const double GalaxyEnergy = 1.0 / 8, GalaxyStartY = -0.1;
+
+    // ── Asteroid in the 3:1 Kirkwood gap (see KirkwoodGap). Tens of thousands of years must pass, so the adaptive
+    // method runs at 10⁻⁹ instead of 10⁻¹² (the app checked that the asteroid's eccentricity follows the same path to
+    // four digits over 30,000 years at both). 2,500 time units a second is about 400 years.
+    public const double KirkwoodTolerance = 1e-9, KirkwoodSpeed = 2500;
+
+    // ── Stadium billiard: Bunimovich's table with straight walls as long as the half-circles' diameter (A = R = 1);
+    // the ball starts at (0.5, 0.3) moving at 40° to the long axis, at speed 1. (From the centre at 30° it would sit on
+    // the unstable "bow-tie" periodic orbit for its first 40 time units.)
+    public const double StadiumHalfLength = 1, StadiumRadius = 1, StadiumX = 0.5, StadiumY = 0.3, StadiumAngleDeg = 40;
+
+    // ── Lorenz-96: one time unit stands for 5 days (Lorenz & Emanuel 1998).
+    public const double Lorenz96DayLength = 5;
 
     /// <summary>The systems under gravity: everything except the pendulum and Lorenz comparisons.</summary>
     public static IEnumerable<Scenario> Gravitational => All.Where(s => s.IsGravitational);
