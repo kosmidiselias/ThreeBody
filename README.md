@@ -95,7 +95,7 @@ animation, and no value is rounded or invented:
 
 * **Scenario button**: pick a system. **Restart**: run it again (a new random triple, if that is selected).
 * **Play/pause**, **slower/faster** (on phones the speed is in Settings).
-* **Settings**: number of shadows (0–24), ε (10⁻¹⁴…10⁻²), speed, trail length, integrator, chart and shadow trails.
+* **Settings**: number of shadows (0–24), ε (10⁻¹⁴…10⁻²), speed, trail length, integrator, chart, shadow trails, music and language.
 * On the canvas: drag to pan, pinch or scroll-wheel to zoom, tap a body to follow it (the other paths are then drawn as seen from it), double-tap to reset the view.
   A star that leaves the view gets an arrow at the screen edge.
 
@@ -138,7 +138,7 @@ derive from; `Scenario.CreateBodies()` gives the N-body system and `Scenarios.Gr
 
 | Project | What |
 |---|---|
-| `ThreeBody.Core` | Physics: N-body and Lorenz systems, integrators, scenarios, chaos experiment, Lyapunov estimator (plain `net10.0`) |
+| `ThreeBody.Core` | Physics: N-body and Lorenz systems, integrators, scenarios, chaos experiment, Lyapunov estimator, translations (plain `net10.0`) |
 | `ThreeBody.Rendering` | SkiaSharp drawing shared by both apps: scene, camera, kosmilab intro (`IntroRenderer`) |
 | `ThreeBody` | MAUI app (iOS, Android, Mac Catalyst, Windows) |
 | `ThreeBody.TvOS` | Apple TV app (plain .NET for tvOS + SkiaSharp; not in the solution) |
@@ -162,9 +162,23 @@ iPhone it follows the silent switch.
 
 ## About page and readings
 
-Settings › About explains every reading and setting, lists the systems with their sources, and has a support
-button that opens this repository's GitHub issues. The ⓘ button shows or hides all the readings at the top (remembered
+Settings › About explains every reading and setting, where the math comes from, and has a support
+button that opens this repository's GitHub issues. Each system's description is at the top of its ∑ page (and under
+its name on tablets and the TV). The ⓘ button shows or hides all the readings at the top (remembered
 between launches).
+
+## Languages
+
+The app is in English, French, Greek, German, Spanish and Chinese (simplified): the readings, Settings, About, the
+system names and descriptions, the chart and map labels, and the Apple TV overlay. The ∑ math pages stay in English
+(each translated page says so). Settings › Language picks one, or "Same as the device" follows the phone's language
+(on iPhone, including a language set for this app alone in iOS Settings); the TV follows its own language. Choosing
+a language also switches numbers to its style (a decimal comma in French, Greek, German and Spanish).
+
+The texts are in `ThreeBody.Core/Localization/Strings.<code>.cs`, one table per language with the same keys. Tests
+check that every language has every key with the same `{0}` placeholders, that every system has a name and
+description in each, and that every text the code asks for exists. Chinese text drawn with SkiaSharp (chart, map
+labels, TV overlay) goes through `SkiaText`, which picks a system font for characters the main font lacks.
 
 ## Splash and intro
 
@@ -222,4 +236,4 @@ with "Apple Development" automatically. Windows (`net10.0-windows10.0.19041.0`) 
 DEBUG builds read `THREEBODY_*` environment variables (iOS simulator: `SIMCTL_CHILD_THREEBODY_*`):
 `SCENARIO=<id>` (figure8, lagrange, pythagorean, butterfly, moth, yinyang, dragonfly, goggles, sunearthmoon, random, lorenz),
 `SEED=<n>`, `SPEED=<x>`, `SKIP=<t>` (run ahead to time t), `SETTINGS=1`, `PAUSED=1`, `NO_INTRO=1`,
-`CAPTURE=<seconds>` (save a page screenshot to the cache folder; the snapshot is blank on Mac Catalyst).
+`LANG=<code>` (en, fr, el, de, es, zh), `CAPTURE=<seconds>` (save a page screenshot to the cache folder; the snapshot is blank on Mac Catalyst).

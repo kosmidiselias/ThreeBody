@@ -46,9 +46,9 @@
             <ScrollView MaximumHeightRequest="520">
                 <VerticalStackLayout Spacing="4">
                     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                        <Label Text="Settings" FontFamily="OpenSansSemibold" FontSize="17" VerticalOptions="Center" />
-                        <Button Grid.Column="1" Text="About" Clicked="OnAbout" Padding="14,4" MinimumHeightRequest="34" />
-                        <Button Grid.Column="2" Text="Done" Clicked="OnCloseSettings" Padding="14,4" MinimumHeightRequest="34" />
+                        <Label x:Name="SettingsTitle" FontFamily="OpenSansSemibold" FontSize="17" VerticalOptions="Center" />
+                        <Button x:Name="AboutButton" Grid.Column="1" Clicked="OnAbout" Padding="14,4" MinimumHeightRequest="34" />
+                        <Button x:Name="DoneButton" Grid.Column="2" Clicked="OnCloseSettings" Padding="14,4" MinimumHeightRequest="34" />
                     </Grid>
 
                     <Label x:Name="ShadowsLabel" Margin="0,8,0,0" />
@@ -63,29 +63,26 @@
                     <Label x:Name="TrailLabel" />
                     <Slider x:Name="TrailSlider" Minimum="0" Maximum="6000" ValueChanged="OnTrailChanged" />
 
-                    <Label Text="Integrator" Margin="0,4,0,0" />
-                    <Picker x:Name="IntegratorPicker" SelectedIndexChanged="OnIntegratorChanged">
-                        <Picker.Items>
-                            <x:String>Adaptive Runge–Kutta (precise)</x:String>
-                            <x:String>Symplectic, fixed step (fast)</x:String>
-                        </Picker.Items>
-                    </Picker>
+                    <Label x:Name="IntegratorLabel" Margin="0,4,0,0" />
+                    <Picker x:Name="IntegratorPicker" SelectedIndexChanged="OnIntegratorChanged" />
 
                     <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
-                        <Label Text="Separation chart" VerticalOptions="Center" />
+                        <Label x:Name="ChartLabel" VerticalOptions="Center" />
                         <Switch x:Name="ChartSwitch" Grid.Column="1" Toggled="OnChartToggled" />
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="Shadow trails" VerticalOptions="Center" />
+                        <Label x:Name="ShadowTrailsLabel" VerticalOptions="Center" />
                         <Switch x:Name="ShadowTrailsSwitch" Grid.Column="1" Toggled="OnShadowTrailsToggled" />
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto">
-                        <Label Text="Music of the spheres" VerticalOptions="Center" />
+                        <Label x:Name="MusicLabel" VerticalOptions="Center" />
                         <Switch x:Name="MusicSwitch" Grid.Column="1" Toggled="OnMusicToggled" />
                     </Grid>
 
-                    <Label Style="{StaticResource Caption}" Margin="0,8,0,0" LineHeight="1.15"
-                           Text="Changing shadows, ε or the integrator restarts the run. About explains every setting and reading." />
+                    <Label x:Name="LanguageLabel" Margin="0,4,0,0" />
+                    <Picker x:Name="LanguagePicker" SelectedIndexChanged="OnLanguageChanged" />
+
+                    <Label x:Name="SettingsNote" Style="{StaticResource Caption}" Margin="0,8,0,0" LineHeight="1.15" />
                 </VerticalStackLayout>
             </ScrollView>
         </Border>
@@ -99,13 +96,13 @@
               SafeAreaEdges="Container">
             <Button x:Name="ScenarioButton" Grid.Column="0" Clicked="OnPickScenario"
                     FontSize="14" LineBreakMode="TailTruncation" HorizontalOptions="Fill" />
-            <ImageButton x:Name="InfoButton" Grid.Column="1" Source="ic_info.png" Clicked="OnToggleInfo" SemanticProperties.Description="Show or hide the readings" />
-            <ImageButton x:Name="MathButton" Grid.Column="2" Source="ic_math.png" Clicked="OnShowMath" SemanticProperties.Description="The math behind this system" />
-            <ImageButton x:Name="SlowerButton" Grid.Column="3" Source="ic_slower.png" Clicked="OnSlower" SemanticProperties.Description="Slower" />
-            <ImageButton x:Name="PlayButton" Grid.Column="4" Source="ic_pause.png" Clicked="OnPlayPause" SemanticProperties.Description="Play or pause" />
-            <ImageButton x:Name="FasterButton" Grid.Column="5" Source="ic_faster.png" Clicked="OnFaster" SemanticProperties.Description="Faster" />
-            <ImageButton Grid.Column="6" Source="ic_restart.png" Clicked="OnRestart" SemanticProperties.Description="Restart" />
-            <ImageButton Grid.Column="7" Source="ic_settings.png" Clicked="OnToggleSettings" SemanticProperties.Description="Settings" />
+            <ImageButton x:Name="InfoButton" Grid.Column="1" Source="ic_info.png" Clicked="OnToggleInfo" />
+            <ImageButton x:Name="MathButton" Grid.Column="2" Source="ic_math.png" Clicked="OnShowMath" />
+            <ImageButton x:Name="SlowerButton" Grid.Column="3" Source="ic_slower.png" Clicked="OnSlower" />
+            <ImageButton x:Name="PlayButton" Grid.Column="4" Source="ic_pause.png" Clicked="OnPlayPause" />
+            <ImageButton x:Name="FasterButton" Grid.Column="5" Source="ic_faster.png" Clicked="OnFaster" />
+            <ImageButton x:Name="RestartButton" Grid.Column="6" Source="ic_restart.png" Clicked="OnRestart" />
+            <ImageButton x:Name="SettingsButton" Grid.Column="7" Source="ic_settings.png" Clicked="OnToggleSettings" />
         </Grid>
     </Grid>
 </ContentPage>

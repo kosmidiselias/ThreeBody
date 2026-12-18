@@ -31,8 +31,9 @@ public partial class MainPage : ContentPage
     {
         InitializeComponent();
         ApplyDebugHooks();
+        ApplyLanguage();
         LoadSettingsIntoUi();
-        // Phones have room for the readings but not the description; About lists every system's description.
+        // Phones have room for the readings but not the description; the ∑ page starts with it.
         DescriptionLabel.IsVisible = DeviceInfo.Idiom != DeviceIdiom.Phone;
         ApplyInfoVisibility();
         if (DeviceInfo.Idiom == DeviceIdiom.Desktop) EnlargeForDesktop();
@@ -124,18 +125,68 @@ public partial class MainPage : ContentPage
             MaxStepsPerAdvance = 4000,
         });
         _camera.Reset();
-        TitleLabel.Text = s.IsRandom ? $"{s.Name} #{_settings.Seed}" : s.Name;
-        ScenarioButton.Text = s.Name + "  ▾";
-        DescriptionLabel.Text = s.Description;
-        (BehaviourLabel.Text, BehaviourLabel.TextColor) = s.Behaviour switch
-        {
-            Behaviour.Regular => ("REGULAR · nearby starts stay close", Color.FromArgb("#69F0AE")),
-            Behaviour.Unstable => ("UNSTABLE PERIODIC ORBIT · errors grow exponentially", Color.FromArgb("#FFD166")),
-            Behaviour.Attractor => ("CHAOTIC ATTRACTOR · not gravity, for comparison", Color.FromArgb("#C59BFF")),
-            _ => ("CHAOTIC", Color.FromArgb("#FF6B6B")),
-        };
+        ShowScenarioTexts();
         UpdateHud();
         Canvas.InvalidateSurface();
+    }
+
+    /// <summary>The system's name, kind and description, in the current language.</summary>
+    private void ShowScenarioTexts()
+    {
+        var s = Scenario;
+        TitleLabel.Text = Loc.Title(s, _settings.Seed);
+        ScenarioButton.Text = Loc.Name(s) + "  ▾";
+        DescriptionLabel.Text = Loc.Description(s);
+        BehaviourLabel.Text = HudText.Behaviour(s);
+        BehaviourLabel.TextColor = Color.FromArgb(s.Behaviour switch
+        {
+            Behaviour.Regular => "#69F0AE",
+            Behaviour.Unstable => "#FFD166",
+            Behaviour.Attractor => "#C59BFF",
+            _ => "#FF6B6B",
+        });
+    }
+
+    /// <summary>Sets the language (the one chosen in Settings, or the device's) and every fixed text on this page.</summary>
+    private void ApplyLanguage()
+    {
+        Loc.Set(_settings.Language, AppSettings.DeviceLanguages());
+        SettingsTitle.Text = Loc.T("settings.title");
+        AboutButton.Text = Loc.T("settings.about");
+        DoneButton.Text = Loc.T("common.done");
+        IntegratorLabel.Text = Loc.T("settings.integrator");
+        ChartLabel.Text = Loc.T("settings.chart");
+        ShadowTrailsLabel.Text = Loc.T("settings.shadowTrails");
+        MusicLabel.Text = Loc.T("settings.music");
+        LanguageLabel.Text = Loc.T("settings.language");
+        SettingsNote.Text = Loc.T("settings.note");
+        SemanticProperties.SetDescription(InfoButton, Loc.T("a11y.info"));
+        SemanticProperties.SetDescription(MathButton, Loc.T("a11y.math"));
+        SemanticProperties.SetDescription(SlowerButton, Loc.T("a11y.slower"));
+        SemanticProperties.SetDescription(PlayButton, Loc.T("a11y.play"));
+        SemanticProperties.SetDescription(FasterButton, Loc.T("a11y.faster"));
+        SemanticProperties.SetDescription(RestartButton, Loc.T("a11y.restart"));
+        SemanticProperties.SetDescription(SettingsButton, Loc.T("a11y.settings"));
+
+        bool wasLoading = _loadingUi;
+        _loadingUi = true;
+        IntegratorPicker.ItemsSource = new[] { Loc.T("settings.integrator.rk"), Loc.T("settings.integrator.symplectic") };
+        IntegratorPicker.SelectedIndex = _settings.Integrator == IntegratorKind.Yoshida ? 1 : 0;
+        LanguagePicker.ItemsSource = new[] { Loc.T("settings.language.auto") }.Concat(Loc.Languages.Select(l => l.Name)).ToList();
+        LanguagePicker.SelectedIndex = Loc.Chosen is { } chosen ? 1 + Loc.Languages.ToList().FindIndex(l => l.Code == chosen) : 0;
+        _loadingUi = wasLoading;
+    }
+
+    private void OnLanguageChanged(object? sender, EventArgs e)
+    {
+        if (_loadingUi || LanguagePicker.SelectedIndex < 0) return;
+        int i = LanguagePicker.SelectedIndex;
+        _settings.Language = i == 0 ? null : Loc.Languages[i - 1].Code;
+        _settings.Save();
+        ApplyLanguage();
+        RefreshSettingLabels();
+        ShowScenarioTexts();
+        UpdateHud();
     }
 
     private void OnTick(object? sender, EventArgs e)
@@ -159,51 +210,13 @@ public partial class MainPage : ContentPage
     private void UpdateHud()
     {
         var exp = _exp;
-        string slow = exp.KeepingUp ? "" : "  · close encounter, slow motion";
-        var sc = exp.Scenario;
-        string speed = sc.Units is not null
-            ? Readout.Pace(sc, _settings.Speed * sc.Speed)
-            : $"speed ×{_settings.Speed:0.##}";
-        TimeLabel.Text = $"t = {Readout.Time(sc, exp.Time)}    {speed}{(_running ? "" : "  · paused")}{slow}";
-        if (sc.Period is double p)
-            TimeLabel.Text += $"    period {Readout.Time(sc, p)}";
-
-        double lambda = exp.Lyapunov.Exponent;
-        // The running average needs time to settle; early values mostly reflect the first orbit's shape.
-        LyapunovLabel.Text = exp.Time < 0.5
-            ? "Lyapunov exponent λ: measuring…"
-            : exp.Time < 15
-                ? $"Lyapunov exponent λ ≈ {Readout.Rate(sc, lambda, "0.00")}   (still settling…)"
-                : $"Lyapunov exponent λ ≈ {Readout.Rate(sc, lambda, "0.000")}" +
-                  (double.IsInfinity(exp.Lyapunov.LyapunovTime) ? "" : $"   (errors ×e every {Readout.Time(sc, exp.Lyapunov.LyapunovTime)})");
-
-        if (exp.Shadows.Count == 0)
-        {
-            SeparationLabel.Text = "No shadows (add some in Settings)";
-            PredictionLabel.Text = "";
-        }
-        else
-        {
-            SeparationLabel.Text = $"{exp.Shadows.Count} shadows, now {Readout.Separation(sc, exp.Primary.System, exp.Separation)} apart (started {Readout.Separation(sc, exp.Primary.System, exp.Settings.Epsilon)})";
-            if (exp.DivergenceTime is double td)
-            {
-                PredictionLabel.Text = $"Prediction lost at t = {Readout.Time(sc, td)}";
-                PredictionLabel.TextColor = Color.FromArgb("#FF6B6B");
-            }
-            else
-            {
-                PredictionLabel.Text = "Still predictable";
-                PredictionLabel.TextColor = Color.FromArgb("#69F0AE");
-            }
-        }
-        string method = exp.Settings.Integrator == IntegratorKind.DormandPrince ? "adaptive RK" : "symplectic";
-        // A dissipative system has no energy to check; show how fast it squeezes phase space instead.
-        var system = exp.Primary.System;
-        EnergyLabel.Text = system.ConservesEnergy
-            ? $"{system.EnergyName} drift {Readout.Number(exp.RelativeEnergyError)}  ·  {method}"
-            : system.VolumeGrowthRate < 0
-                ? $"No energy to conserve: phase-space volume shrinks ×e every {Readout.Time(sc, -1 / system.VolumeGrowthRate)}  ·  {method}"
-                : $"{system.NoEnergyNote}  ·  {method}";
+        TimeLabel.Text = HudText.Time(exp, _settings.Speed, _running, withPeriod: true);
+        LyapunovLabel.Text = HudText.Lyapunov(exp);
+        SeparationLabel.Text = HudText.Shadows(exp);
+        var (prediction, lost) = HudText.Prediction(exp);
+        PredictionLabel.Text = prediction;
+        PredictionLabel.TextColor = Color.FromArgb(lost ? "#FF6B6B" : "#69F0AE");
+        EnergyLabel.Text = HudText.Energy(exp);
     }
 
 
@@ -321,9 +334,9 @@ public partial class MainPage : ContentPage
 
     private async void OnPickScenario(object? sender, EventArgs e)
     {
-        var names = Scenarios.All.Select(s => s.Name).ToArray();
-        var choice = await DisplayActionSheetAsync("Choose a system", "Cancel", null, names);
-        var picked = Scenarios.All.FirstOrDefault(s => s.Name == choice);
+        var names = Scenarios.All.Select(Loc.Name).ToArray();
+        var choice = await DisplayActionSheetAsync(Loc.T("pick.title"), Loc.T("common.cancel"), null, names);
+        var picked = Scenarios.All.FirstOrDefault(s => Loc.Name(s) == choice);
         if (picked is null) return;
         _settings.ScenarioId = picked.Id;
         _settings.Save();
@@ -355,7 +368,7 @@ public partial class MainPage : ContentPage
         _loadingUi = true;
         SpeedSlider.Value = Math.Log10(_settings.Speed);
         _loadingUi = false;
-        SpeedLabel.Text = $"Speed ×{_settings.Speed:0.##}";
+        SpeedLabel.Text = Loc.F("settings.speed", _settings.Speed.ToString("0.##", Loc.Culture));
         UpdateHud();
     }
 
@@ -401,7 +414,6 @@ public partial class MainPage : ContentPage
         EpsilonSlider.Value = _settings.EpsilonExponent;
         SpeedSlider.Value = Math.Log10(_settings.Speed);
         TrailSlider.Value = _settings.TrailPoints;
-        IntegratorPicker.SelectedIndex = _settings.Integrator == IntegratorKind.Yoshida ? 1 : 0;
         ChartSwitch.IsToggled = _settings.ShowChart;
         ShadowTrailsSwitch.IsToggled = _settings.ShowShadowTrails;
         MusicSwitch.IsToggled = _settings.Music;
@@ -411,10 +423,10 @@ public partial class MainPage : ContentPage
 
     private void RefreshSettingLabels()
     {
-        ShadowsLabel.Text = $"Shadows: {_settings.Shadows}";
-        EpsilonLabel.Text = $"Starting offset ε = 1e{_settings.EpsilonExponent}";
-        SpeedLabel.Text = $"Speed ×{_settings.Speed:0.##}";
-        TrailLabel.Text = _settings.TrailPoints == 0 ? "Trails: off" : $"Trail length: {_settings.TrailPoints} points";
+        ShadowsLabel.Text = Loc.F("settings.shadows", _settings.Shadows);
+        EpsilonLabel.Text = Loc.F("settings.epsilon", _settings.EpsilonExponent);
+        SpeedLabel.Text = Loc.F("settings.speed", _settings.Speed.ToString("0.##", Loc.Culture));
+        TrailLabel.Text = _settings.TrailPoints == 0 ? Loc.T("settings.trails.off") : Loc.F("settings.trails", _settings.TrailPoints);
     }
 
     private void OnShadowsChanged(object? sender, ValueChangedEventArgs e)
@@ -488,6 +500,7 @@ public partial class MainPage : ContentPage
     {
         if (DebugHooks.Get("SCENARIO") is { } id) _settings.ScenarioId = Scenarios.Get(id).Id;
         if (DebugHooks.Get("SEED") is { } seed && int.TryParse(seed, out var sd)) _settings.Seed = sd;
+        if (DebugHooks.Get("LANG") is { } lang) _settings.Language = lang;
         if (DebugHooks.Get("SPEED") is { } sp && double.TryParse(sp, System.Globalization.CultureInfo.InvariantCulture, out var v)) _settings.Speed = v;
     }
 }

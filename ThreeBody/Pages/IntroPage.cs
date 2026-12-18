@@ -24,7 +24,7 @@ public sealed class IntroPage : ContentPage
         _finished = finished;
         BackgroundColor = Color.FromArgb("#05070D");
         SafeAreaEdges = SafeAreaEdges.None; // the picture goes under the notch and the home indicator
-        SemanticProperties.SetDescription(_canvas, "Chaos by kosmilab. Tap to skip.");
+        SemanticProperties.SetDescription(_canvas, ThreeBody.Core.Loc.T("intro.a11y"));
         _canvas.PaintSurface += (_, e) =>
         {
             if (!_clock.IsRunning) _clock.Start();

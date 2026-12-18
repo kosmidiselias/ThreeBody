@@ -19,10 +19,12 @@ public sealed class MathPage : ContentPage
         var content = new VerticalStackLayout { Spacing = 6 * k, Padding = new Thickness(20, 8, 20, 32), MaximumWidthRequest = 720 * k };
         content.Add(new Label
         {
-            Text = scenario.IsRandom ? $"{scenario.Name} #{seed}" : scenario.Name,
+            Text = Loc.Title(scenario, seed),
             FontFamily = "OpenSansSemibold", FontSize = 24 * k, TextColor = Primary,
         });
-        content.Add(new Label { Text = scenario.Description, FontSize = 13 * k, TextColor = Secondary, LineHeight = 1.2 });
+        content.Add(new Label { Text = Loc.Description(scenario), FontSize = 13 * k, TextColor = Secondary, LineHeight = 1.2 });
+        if (Loc.T("math.englishNote") is { Length: > 0 } note)
+            content.Add(new Label { Text = note, FontSize = 12 * k, TextColor = Secondary, FontAttributes = FontAttributes.Italic, Margin = new Thickness(0, 4 * k, 0, 0) });
 
         foreach (var block in ScenarioMath.For(scenario, seed))
         {
@@ -62,7 +64,7 @@ public sealed class MathPage : ContentPage
                         catch (Exception) { /* no browser available */ }
                     };
                     linkLabel.GestureRecognizers.Add(tap);
-                    SemanticProperties.SetHint(linkLabel, "Opens the source in the browser");
+                    SemanticProperties.SetHint(linkLabel, Loc.T("math.linkHint"));
                     content.Add(linkLabel);
                     break;
                 case MathValues v:
@@ -87,14 +89,14 @@ public sealed class MathPage : ContentPage
             }
         }
 
-        var close = new Button { Text = "Done", Padding = new Thickness(18, 4), MinimumHeightRequest = 36, FontSize = 14 * k };
+        var close = new Button { Text = Loc.T("common.done"), Padding = new Thickness(18, 4), MinimumHeightRequest = 36, FontSize = 14 * k };
         close.Clicked += async (_, _) => await Navigation.PopModalAsync();
         var bar = new Grid
         {
             ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)],
             Padding = new Thickness(20, 12, 20, 4),
         };
-        bar.Add(new Label { Text = "The math", FontFamily = "OpenSansSemibold", FontSize = 17 * k, TextColor = Primary, VerticalOptions = LayoutOptions.Center });
+        bar.Add(new Label { Text = Loc.T("math.title"), FontFamily = "OpenSansSemibold", FontSize = 17 * k, TextColor = Primary, VerticalOptions = LayoutOptions.Center });
         bar.Add(close, 1);
 
         var root = new Grid { RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star)] };

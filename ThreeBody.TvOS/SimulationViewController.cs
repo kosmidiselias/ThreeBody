@@ -1,3 +1,4 @@
+using ThreeBody.Core;
 using AVFoundation;
 using Foundation;
 using UIKit;
@@ -93,7 +94,7 @@ public sealed class SimulationViewController : UIViewController
             }
         }
         else _music?.Pause();
-        _sim.Notify(MusicOn ? "Music on" : "Music off");
+        _sim.Notify(Loc.T(MusicOn ? "tv.musicOn" : "tv.musicOff"));
     }
 
     private void OnIntroFinished()

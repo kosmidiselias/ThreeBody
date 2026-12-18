@@ -5,7 +5,7 @@ namespace ThreeBody.Core;
 /// <summary>Formats simulation numbers for display, in real units when the scenario has them.</summary>
 public static class Readout
 {
-    private static readonly CultureInfo Culture = CultureInfo.CurrentCulture;
+    private static CultureInfo Culture => Loc.Culture;
 
     /// <summary>A plain number: fixed for moderate sizes, scientific otherwise.</summary>
     public static string Number(double v) =>
@@ -19,12 +19,12 @@ public static class Readout
         if (sec < 120) return $"{(days * 86400).ToString("0.0", Culture)} s";
         if (sec < 7200) return $"{(days * 1440).ToString("0.0", Culture)} min";
         if (sec < 172800) return $"{(days * 24).ToString("0.0", Culture)} h";
-        return Math.Abs(days) < 730 ? $"{days.ToString("0.0", Culture)} days" : $"{(days / 365.25).ToString("0.00", Culture)} years";
+        return Math.Abs(days) < 730 ? Loc.F("unit.days", days.ToString("0.0", Culture)) : Loc.F("unit.years", (days / 365.25).ToString("0.00", Culture));
     }
 
     /// <summary>How much simulated time passes each real second, for real systems ("58.1 days per second", "real time").</summary>
     public static string Pace(Scenario s, double unitsPerSecond) =>
-        s.Units is { } u && Math.Abs(unitsPerSecond * u.TimeDays * 86400 - 1) < 1e-9 ? "real time" : $"{Time(s, unitsPerSecond)} per second";
+        s.Units is { } u && Math.Abs(unitsPerSecond * u.TimeDays * 86400 - 1) < 1e-9 ? Loc.T("unit.realtime") : Loc.F("unit.perSecond", Time(s, unitsPerSecond));
 
     /// <summary>A distance: a plain number, or nm … au for real systems.</summary>
     public static string Length(Scenario s, double l)
@@ -44,9 +44,9 @@ public static class Readout
     {
         if (s.Units is not { } u) return lambda.ToString(format, Culture);
         double unitSeconds = u.TimeDays * 86400;
-        if (unitSeconds < 3600) return $"{(lambda / unitSeconds).ToString(format, Culture)} per second";
-        if (u.TimeDays < 30) return $"{(lambda / u.TimeDays).ToString(format, Culture)} per day";
-        return $"{(lambda * 365.25 / u.TimeDays).ToString(format, Culture)} per year";
+        if (unitSeconds < 3600) return Loc.F("unit.perSecond", (lambda / unitSeconds).ToString(format, Culture));
+        if (u.TimeDays < 30) return Loc.F("unit.perDay", (lambda / u.TimeDays).ToString(format, Culture));
+        return Loc.F("unit.perYear", (lambda * 365.25 / u.TimeDays).ToString(format, Culture));
     }
 
     /// <summary>The shadows' separation: a length, or an angle in degrees for a spinning body (Hyperion).</summary>

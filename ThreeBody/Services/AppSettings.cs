@@ -16,6 +16,21 @@ public sealed class AppSettings
     public bool ShowShadowTrails { get; set; } = true;
     public bool ShowInfo { get; set; } = true;
     public bool Music { get; set; } = true;
+    /// <summary>The language chosen in Settings ("fr", "el", …), or null to follow the device.</summary>
+    public string? Language { get; set; }
+
+    /// <summary>The device's languages, most preferred first (on Apple devices this includes a language set for this app alone).</summary>
+    public static IReadOnlyList<string> DeviceLanguages()
+    {
+#if IOS || MACCATALYST
+        return Foundation.NSLocale.PreferredLanguages;
+#elif ANDROID
+        var list = Android.OS.LocaleList.Default;
+        return Enumerable.Range(0, list.Size()).Select(i => list.Get(i)!.ToLanguageTag()).ToList();
+#else
+        return [System.Globalization.CultureInfo.CurrentUICulture.Name];
+#endif
+    }
 
     public static AppSettings Load()
     {
@@ -34,6 +49,7 @@ public sealed class AppSettings
             ShowShadowTrails = p.Get(nameof(ShowShadowTrails), d.ShowShadowTrails),
             ShowInfo = p.Get(nameof(ShowInfo), d.ShowInfo),
             Music = p.Get(nameof(Music), d.Music),
+            Language = p.Get(nameof(Language), "") is { Length: > 0 } lang ? lang : null,
         };
     }
 
@@ -51,5 +67,6 @@ public sealed class AppSettings
         p.Set(nameof(ShowShadowTrails), ShowShadowTrails);
         p.Set(nameof(ShowInfo), ShowInfo);
         p.Set(nameof(Music), Music);
+        p.Set(nameof(Language), Language ?? "");
     }
 }

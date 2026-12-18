@@ -220,7 +220,7 @@ public static class Scenarios
     /// </summary>
     private static Scenario Suvakov(string id, string name, double p1, double p2, double period, double speed) =>
         new(id, name,
-            $"A periodic orbit found by Šuvakov & Dmitrašinović (2013) with a computer search. It repeats every {period:0.##} time units — until the shadows reveal it is unstable.",
+            $"A periodic orbit found by Šuvakov & Dmitrašinović (2013) with a computer search. It repeats every {period.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} time units — until the shadows reveal it is unstable.",
             Behaviour.Unstable, speed, period, 0,
             _ => Build([1, 1, 1], [(-1, 0), (1, 0), (0, 0)], [(p1, p2), (p1, p2), (-2 * p1, -2 * p2)]));
 

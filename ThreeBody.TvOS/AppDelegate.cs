@@ -15,6 +15,8 @@ public sealed class AppDelegate : UIApplicationDelegate
 
     public override bool FinishedLaunching(UIApplication application, NSDictionary? launchOptions)
     {
+        // The TV's language (or the one set for this app in Settings), if the app has it; otherwise English.
+        ThreeBody.Core.Loc.Set(null, NSLocale.PreferredLanguages);
         Window = new UIWindow(UIScreen.MainScreen.Bounds)
         {
             RootViewController = new SimulationViewController(),

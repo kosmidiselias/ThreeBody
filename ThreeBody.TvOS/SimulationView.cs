@@ -145,34 +145,23 @@ public sealed class SimulationView : SKCanvasView
         var s = Scenario;
         var exp = _exp;
 
-        Line(s.IsRandom ? $"{s.Name} #{_seed}" : s.Name, _title, Text, 0);
+        Line(Loc.Title(s, _seed), _title, Text, 0);
         y += 14;
-        var (label, color) = s.Behaviour switch
+        var color = s.Behaviour switch
         {
-            Behaviour.Regular => ("REGULAR · nearby starts stay close", Green),
-            Behaviour.Unstable => ("UNSTABLE PERIODIC ORBIT · errors grow exponentially", Gold),
-            Behaviour.Attractor => ("CHAOTIC ATTRACTOR · not gravity, for comparison", Violet),
-            _ => ("CHAOTIC", Coral),
+            Behaviour.Regular => Green,
+            Behaviour.Unstable => Gold,
+            Behaviour.Attractor => Violet,
+            _ => Coral,
         };
-        Line(label, _bold, color, 44);
+        Line(HudText.Behaviour(s), _bold, color, 44);
         y += 10;
 
-        string time = s.Units is not null
-            ? $"t = {Readout.Time(s, exp.Time)}    {Readout.Pace(s, _speed * s.Speed)}"
-            : $"t = {exp.Time:0.0}    speed ×{_speed:0.##}";
-        if (!_running) time += "  · paused";
-        else if (!exp.KeepingUp) time += "  · close encounter, slow motion";
-        Line(time, _body, Text, 44);
-
-        double lambda = exp.Lyapunov.Exponent;
-        Line(exp.Time < 0.5 ? "Lyapunov exponent λ: measuring…"
-            : exp.Time < 15 ? $"Lyapunov exponent λ ≈ {Readout.Rate(s, lambda, "0.00")}   (still settling…)"
-            : $"Lyapunov exponent λ ≈ {Readout.Rate(s, lambda, "0.000")}" +
-              (double.IsInfinity(exp.Lyapunov.LyapunovTime) ? "" : $"   (errors ×e every {Readout.Time(s, exp.Lyapunov.LyapunovTime)})"),
-            _body, Text, 42);
-        Line($"{exp.Shadows.Count} shadows, now {Readout.Separation(s, exp.Primary.System, exp.Separation)} apart (started {Readout.Separation(s, exp.Primary.System, exp.Settings.Epsilon)})", _body, Text, 42);
-        if (exp.DivergenceTime is double td) Line($"Prediction lost at t = {Readout.Time(s, td)}", _bold, Coral, 44);
-        else Line("Still predictable", _bold, Green, 44);
+        Line(HudText.Time(exp, _speed, _running, withPeriod: false), _body, Text, 44);
+        Line(HudText.Lyapunov(exp), _body, Text, 42);
+        Line(HudText.Shadows(exp), _body, Text, 42);
+        var (prediction, lost) = HudText.Prediction(exp);
+        Line(prediction, _bold, lost ? Coral : Green, 44);
 
         // Remote hints: shown after any button, then fade away.
         double idle = (_clock.Elapsed - _lastInput).TotalSeconds;
@@ -180,8 +169,7 @@ public sealed class SimulationView : SKCanvasView
         if (alpha > 0)
         {
             _text.Color = Muted.WithAlpha((byte)(220 * alpha));
-            canvas.DrawText("Swipe ◀ ▶  change system      Swipe ▲ ▼  speed      Click  restart      ▶❚❚  pause      Hold ▶❚❚  music on/off",
-                x, 1080 - 70, SKTextAlign.Left, _small, _text);
+            SkiaText.Draw(canvas, Loc.T("tv.hints"), x, 1080 - 70, SKTextAlign.Left, _small, _text);
         }
         if (_notice is not null)
         {
@@ -191,7 +179,7 @@ public sealed class SimulationView : SKCanvasView
             else
             {
                 _text.Color = Text.WithAlpha((byte)(255 * na));
-                canvas.DrawText(_notice, 1920 / 2f, 1080 - 150, SKTextAlign.Center, _title, _text);
+                SkiaText.Draw(canvas, _notice, 1920 / 2f, 1080 - 150, SKTextAlign.Center, _title, _text);
             }
         }
         canvas.Restore();
@@ -200,7 +188,7 @@ public sealed class SimulationView : SKCanvasView
         {
             y += dy;
             _text.Color = c;
-            canvas.DrawText(text, x, y, SKTextAlign.Left, font, _text);
+            SkiaText.Draw(canvas, text, x, y, SKTextAlign.Left, font, _text);
         }
     }
 

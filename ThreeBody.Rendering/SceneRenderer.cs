@@ -231,8 +231,8 @@ public sealed class SceneRenderer : IDisposable
             _fill.Color = new SKColor(0xF2, 0xF5, 0xFF, 200);
             canvas.DrawCircle(p, 2.5f * d, _fill);
             canvas.DrawCircle(q, 2.5f * d, _fill);
-            Label(p, q, $"{g.NearName} {Readout.Length(sc, o.PeriapsisDistance)}");
-            Label(q, p, $"{g.FarName} {Readout.Length(sc, o.ApoapsisDistance)}");
+            Label(p, q, $"{Loc.Phrase(g.NearName)} {Readout.Length(sc, o.PeriapsisDistance)}");
+            Label(q, p, $"{Loc.Phrase(g.FarName)} {Readout.Length(sc, o.ApoapsisDistance)}");
         }
 
         void Label(SKPoint at, SKPoint other, string text)
@@ -241,11 +241,11 @@ public sealed class SceneRenderer : IDisposable
             float dx = at.X - other.X, dy = at.Y - other.Y, l = MathF.Max(1, MathF.Sqrt(dx * dx + dy * dy));
             float x = at.X + dx / l * 10 * d, y = at.Y + dy / l * 10 * d + 4 * d;
             var align = dx >= 0 ? SKTextAlign.Left : SKTextAlign.Right;
-            float w = _font.MeasureText(text);
+            float w = SkiaText.Measure(text, _font);
             x = align == SKTextAlign.Left ? Math.Clamp(x, 4 * d, width - w - 4 * d) : Math.Clamp(x, w + 4 * d, width - 4 * d);
             y = Math.Clamp(y, 14 * d, height - 4 * d);
             _text.Color = new SKColor(0xC8, 0xD0, 0xE8, 210);
-            canvas.DrawText(text, x, y, align, _font, _text);
+            SkiaText.Draw(canvas, text, x, y, align, _font, _text);
         }
     }
 
@@ -342,13 +342,13 @@ public sealed class SceneRenderer : IDisposable
             {
                 // Bodies: labelled above right.
                 _text.Color = new SKColor(0xC8, 0xD0, 0xE8, 210);
-                canvas.DrawText(m.Name, p.X + r + 4 * d, p.Y - r - 3 * d, SKTextAlign.Left, _font, _text);
+                SkiaText.Draw(canvas, Loc.Phrase(m.Name), p.X + r + 4 * d, p.Y - r - 3 * d, SKTextAlign.Left, _font, _text);
             }
             else
             {
                 // Points: labelled underneath, so they keep clear of the bodies' labels.
                 _text.Color = new SKColor(0xC8, 0xD0, 0xE8, 150);
-                canvas.DrawText(m.Name, p.X, p.Y + r + 12 * d, SKTextAlign.Center, _font, _text);
+                SkiaText.Draw(canvas, Loc.Phrase(m.Name), p.X, p.Y + r + 12 * d, SKTextAlign.Center, _font, _text);
             }
         }
     }
@@ -421,7 +421,7 @@ public sealed class SceneRenderer : IDisposable
 
         _font.Size = 10.5f * d;
         _text.Color = Muted;
-        canvas.DrawText("shadow separation (log scale)", box.Left + 10 * d, box.Top + 15 * d, SKTextAlign.Left, _font, _text);
+        SkiaText.Draw(canvas, Loc.T("chart.title"), box.Left + 10 * d, box.Top + 15 * d, SKTextAlign.Left, _font, _text);
 
         var plot = new SKRect(box.Left + 34 * d, box.Top + 24 * d, box.Right - 10 * d, box.Bottom - 18 * d);
         double yMin = Math.Floor(Math.Log10(exp.Settings.Epsilon)) - 1;
@@ -444,7 +444,7 @@ public sealed class SceneRenderer : IDisposable
             canvas.DrawText(e == 0 ? "1" : $"1e{e}", plot.Left - 4 * d, y + 3 * d, SKTextAlign.Right, _font, _text);
         }
         canvas.DrawText("0", plot.Left, box.Bottom - 6 * d, SKTextAlign.Left, _font, _text);
-        canvas.DrawText(_scenario?.Units is null ? $"t = {tMax:0.#}" : $"t = {Readout.Time(_scenario, tMax)}", plot.Right, box.Bottom - 6 * d, SKTextAlign.Right, _font, _text);
+        SkiaText.Draw(canvas, _scenario?.Units is null ? $"t = {tMax.ToString("0.#", Loc.Culture)}" : $"t = {Readout.Time(_scenario, tMax)}", plot.Right, box.Bottom - 6 * d, SKTextAlign.Right, _font, _text);
 
         // Prediction threshold
         float yt = Y(Math.Log10(exp.Threshold));
@@ -467,7 +467,7 @@ public sealed class SceneRenderer : IDisposable
             _stroke.PathEffect = null;
         }
         _text.Color = Danger.WithAlpha(220);
-        canvas.DrawText("prediction lost", plot.Right, yt - 4 * d, SKTextAlign.Right, _font, _text);
+        SkiaText.Draw(canvas, Loc.T("chart.lost"), plot.Right, yt - 4 * d, SKTextAlign.Right, _font, _text);
         _text.Color = Muted;
 
         if (exp.DivergenceTime is double td)
