@@ -115,6 +115,14 @@ public static class Scenarios
             Colors = [0xD9B38C],
         },
 
+        new("galaxy", "A star in a galaxy",
+            "One star orbiting inside a galaxy, in the potential Michel Hénon and Carl Heiles used in 1964 to ask whether stars obey a hidden third conservation law. They found that at low energy they do and the motion is regular, but at higher energy most orbits turn chaotic. This star has energy 1/8, where both kinds coexist, and starts in the chaotic part. It can never cross the solid curve (all its energy would be potential there); the dashed triangle is the edge it could escape through at energy 1/6.",
+            Behaviour.Chaotic, 6.0, null, 0,
+            _ => HenonHeiles.AtEnergy(GalaxyEnergy, 0, GalaxyStartY))
+        {
+            Colors = [0xFFE08A],
+        },
+
         new("random", "Random triple",
             "Three random stars, bound together with no net momentum. Almost every such system is chaotic: watch the shadows peel away. Restart for a new one.",
             Behaviour.Chaotic, 1.0, null, 0,
@@ -127,6 +135,30 @@ public static class Scenarios
         {
             Units = new PhysicalUnits(0.001, 1.0 / 86400),
             Colors = [0x4DD9FF, 0xFF6B6B],
+        },
+
+        new("duffing", "Driven spring (Ueda)",
+            "Not gravity, for comparison: a weight on a spring that stiffens as it stretches, with a little friction, pushed back and forth by a steady rhythm. In 1961 Yoshisuke Ueda saw this circuit on an analogue computer swing irregularly forever, one of the first sightings of chaos (published 1979). Drawn as position across and speed up. Friction pulls every start onto the same tangled attractor, so the shadows spread over it rather than flying apart.",
+            Behaviour.Attractor, 3.0, null, 0,
+            _ => new DuffingOscillator(0, 0))
+        {
+            Colors = [0x7CFFB2],
+        },
+
+        new("chua", "Chua's circuit",
+            "Not gravity, for comparison: a real electronic circuit, two capacitors, a coil, a resistor and one nonlinear part (Chua's diode), whose voltages never settle into a repeating pattern. Its double-scroll attractor was seen in 1984 and proved chaotic in 1986 (Chua, Komuro & Matsumoto); you can build one on a breadboard. Drawn as the first capacitor's voltage across and the coil's current up; the path winds round one marked point, then the other, switching unpredictably.",
+            Behaviour.Attractor, 2.0, null, 0,
+            _ => new ChuaCircuit(0.1, 0, 0))
+        {
+            Colors = [0xFF8FA3],
+        },
+
+        new("rossler", "Rössler attractor",
+            "Not gravity, for comparison: Otto Rössler's 1976 search for the simplest equations with chaos, three equations with a single nonlinear term (a = b = 0.2, c = 5.7). Seen from above: the path spirals outwards until it flares up out of the plane and is folded back in near the middle, a stretch-and-fold that repeats forever without repeating exactly.",
+            Behaviour.Attractor, 3.0, null, 0,
+            _ => new RosslerSystem(0, 0, 0))
+        {
+            Colors = [0xFFB86B],
         },
 
         new("lorenz", "Lorenz attractor",
@@ -163,6 +195,11 @@ public static class Scenarios
     public const double HyperionA = 0.314, HyperionB = 0.474, HyperionC = 0.542;
     /// <summary>ω₀² = 3(B − A)/C.</summary>
     public const double HyperionOmega0Squared = 3 * (HyperionB - HyperionA) / HyperionC;
+
+    // ── Hénon–Heiles galaxy: energy 1/8 (one of Hénon & Heiles' three energies), starting on their surface of section
+    // x = 0 at y = −0.1 with ẏ = 0, in the chaotic sea (the app measures λ ≈ 0.06; from y = 0.3 at the same energy the
+    // orbit is regular, λ < 10⁻³).
+    public const double GalaxyEnergy = 1.0 / 8, GalaxyStartY = -0.1;
 
     /// <summary>The systems under gravity: everything except the pendulum and Lorenz comparisons.</summary>
     public static IEnumerable<Scenario> Gravitational => All.Where(s => s.IsGravitational);

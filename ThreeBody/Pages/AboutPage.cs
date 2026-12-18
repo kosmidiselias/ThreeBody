@@ -58,8 +58,8 @@ public sealed class AboutPage : ContentPage
             "Total energy should never change. The drift shows how far the computer's answer has strayed from that, which is a " +
             "check on the accuracy of the calculation. For the spacecraft the conserved quantity is Jacobi's constant (energy " +
             "seen from the frame that turns with Earth and the Moon). Hyperion has none: Saturn's tide keeps changing its spin's " +
-            "energy. The Lorenz system has no energy either; instead the line shows how fast it squeezes every blob of starting " +
-            "states (by e every 0.073 time units), which is why it has an attractor.");
+            "energy. The Lorenz, Rössler, Chua and driven-spring systems have no energy either; instead the line shows how fast " +
+            "they squeeze every blob of starting states (Lorenz by e every 0.073 time units), which is why they have attractors.");
         Item("Chart",
             "Separation of the shadows over time on a logarithmic scale. Chaos appears as a straight rising line; the dashed line " +
             "is the 10 % limit, and the thin line is the growth λ predicts.");
@@ -81,8 +81,7 @@ public sealed class AboutPage : ContentPage
             "The method that advances the stars in time. Adaptive Runge–Kutta (Dormand–Prince 5(4), tolerance 10⁻¹²) takes " +
             "tiny steps during close passes and is the precise choice. Symplectic (Yoshida 4th order, fixed step 0.001) is " +
             "faster and keeps energy steady over long times, but it is less accurate when stars pass very close. " +
-            "Changing it restarts the run. It applies to the systems of stars; the spacecraft, Hyperion, the pendulum and " +
-            "the Lorenz system always use Runge–Kutta.");
+            "Changing it restarts the run. It applies to the systems of stars; every other system always uses Runge–Kutta.");
         Item("Separation chart", "Shows or hides the chart.");
         Item("Shadow trails", "Draws the recent paths of the shadows, so you can see them peel away from the real stars.");
         Item("Music of the spheres", "Turns the background music on or off (it also follows the silent switch).");
@@ -121,7 +120,9 @@ public sealed class AboutPage : ContentPage
             "orbits slightly open, so they were refined within that rounding until each one closes to 10⁻¹⁰ or better. The " +
             "spacecraft uses Arenstorf's orbit (1963), re-solved for today's Earth/Moon mass ratio from JPL; Hyperion uses the " +
             "model of Wisdom, Peale and Mignard (1984) with its JPL orbit and Cassini-based moments of inertia; the double " +
-            "pendulum uses standard gravity, 9.80665 m/s². The ∑ button shows the equations and numbers for each one.", k));
+            "pendulum uses standard gravity, 9.80665 m/s². The galaxy, Rössler, Chua and driven-spring systems use the equations " +
+            "and values of their published papers. The ∑ button shows the equations and numbers for each one, and ends with " +
+            "its sources: tap one to open it.", k));
 
         // ── Comparison
         content.Add(Heading("Two kinds of chaos", k));
@@ -132,7 +133,10 @@ public sealed class AboutPage : ContentPage
             "have nothing to settle onto: they wander, and a star can be thrown out for good. The Lorenz system loses volume, so " +
             "every path is drawn onto the same strange attractor and the shadows, however far apart, stay on its two wings. " +
             "(The Butterfly I orbit is named for its shape, not for Lorenz.) The double pendulum is the everyday version: " +
-            "no stars, just Newton's laws, energy kept, and a forecast good for about twenty seconds.", k));
+            "no stars, just Newton's laws, energy kept, and a forecast good for about twenty seconds. The star in a galaxy shows " +
+            "both kinds of orbit side by side: below a certain energy stars move regularly, above it most turn chaotic. Rössler's " +
+            "attractor, Chua's electronic circuit and Ueda's driven spring are more attractors like Lorenz's, each found in a " +
+            "different corner of science.", k));
 
         // ── Music
         content.Add(Heading("The music", k));

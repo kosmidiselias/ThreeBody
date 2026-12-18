@@ -10,6 +10,8 @@ public sealed record MathText(string Text) : MathBlock;
 public sealed record MathFormula(string Text) : MathBlock;
 /// <summary>Name–value rows, e.g. the starting positions.</summary>
 public sealed record MathValues(IReadOnlyList<(string Name, string Value)> Rows) : MathBlock;
+/// <summary>A source, shown as its citation and opened at its link when tapped.</summary>
+public sealed record MathLink(string Citation, string Url) : MathBlock;
 
 /// <summary>
 /// The math behind each system: its theory and sources, plus numbers computed from the exact starting state the app
@@ -19,11 +21,23 @@ public static class ScenarioMath
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
+    /// <summary>The page for a system: its math, then its sources with links.</summary>
     public static IReadOnlyList<MathBlock> For(Scenario s, int seed)
+    {
+        var page = new List<MathBlock>(Body(s, seed)) { new MathHeading("Sources") };
+        page.AddRange(ScenarioSources.For(s).Select(src => new MathLink(src.Citation, src.Url)));
+        return page;
+    }
+
+    private static IReadOnlyList<MathBlock> Body(Scenario s, int seed)
     {
         switch (s.Create(seed))
         {
             case LorenzSystem lorenz: return Lorenz(lorenz);
+            case HenonHeiles star: return Galaxy(star);
+            case RosslerSystem rossler: return Rossler(rossler);
+            case DuffingOscillator spring: return Duffing(spring);
+            case ChuaCircuit chua: return Chua(chua);
             case RestrictedThreeBody craft: return Spacecraft(s, craft);
             case HyperionSpin hyperion: return Hyperion(s, hyperion);
             case DoublePendulum pendulum: return Pendulum(s, pendulum);
@@ -461,6 +475,228 @@ public static class ScenarioMath
         };
         b.AddRange(Chaos("the outer bob's angle and angular speed",
             "10 % of the pendulum's reach (the two rods, 2 m), so 20 cm"));
+        return b;
+    }
+
+    private static IReadOnlyList<MathBlock> Galaxy(HenonHeiles sys)
+    {
+        double e = sys.Energy();
+        var b = new List<MathBlock>
+        {
+            new MathHeading("A star in a galaxy"),
+            new MathText(
+                "In a galaxy shaped like a flattened disc, a star's distance from the axis and its height above the disc " +
+                "move like a particle in a two-dimensional potential. Stars were known to conserve two things, energy and " +
+                "angular momentum, and observed star motions hinted at a third. Michel Hénon and Carl Heiles (1964) tested " +
+                "this with the simplest potential that has the right features, in dimensionless units:"),
+            new MathFormula("V(x, y) = ½(x² + y²) + x²y − y³/3"),
+            new MathFormula("ẍ = −x − 2xy,   ÿ = −y − x² + y²"),
+            new MathText(
+                "Near the centre V ≈ ½(x² + y²), a simple bowl in which every orbit is regular; the cubic terms bend it " +
+                "into a triangle."),
+
+            new MathHeading("Energy and the escape triangle"),
+            new MathFormula("E = ½(ẋ² + ẏ²) + V(x, y)"),
+            new MathText(
+                "E is conserved, and the star can only go where V ≤ E: the solid curve, which the app computes from E. " +
+                "V has three saddles, at (0, 1) and (±√3/2, −½), all with V = 1/6; joining them gives the dashed triangle. " +
+                "Below E = 1/6 the star is trapped inside forever."),
+
+            new MathHeading("A third integral, and where it fails"),
+            new MathText(
+                "Hénon and Heiles recorded where orbits crossed the line x = 0 (a surface of section). If a third " +
+                "conserved quantity existed, each orbit's crossings would lie on a smooth curve. At E = 1/12 they did, " +
+                "for every orbit they tried; at E = 1/8 smooth curves and scattered, chaotic crossings coexisted; near " +
+                "E = 1/6 almost everything was scattered. So the third integral holds only at low energy."),
+            new MathText(
+                "The app starts at E = 1/8 on their section, at y = −0.1 moving along x, in the chaotic region. Started " +
+                "at y = 0.3 with the same energy, the orbit is regular (the app measures λ below 10⁻³ there)."),
+
+            new MathHeading("Starting values used"),
+            new MathValues(
+            [
+                ("E", $"{R(e)} (= 1/8)"),
+                ("(x₀, y₀)", $"({R(sys.State[0])}, {R(sys.State[1])})"),
+                ("(ẋ₀, ẏ₀)", $"({R(sys.State[3])}, {R(sys.State[4])})"),
+                ("ẋ₀ from E", "√(2(E − V(x₀, y₀)))"),
+            ]),
+
+            new MathHeading("What is left out"),
+            new MathText(
+                "A real galaxy's potential is smoother and not exactly triangular, and the pull of nearby stars and gas " +
+                "clouds slowly changes orbits. Time is in units where a small oscillation near the centre takes 2π."),
+
+            new MathHeading("How the app solves it"),
+            new MathText(
+                "Adaptive Runge–Kutta (Dormand & Prince 1980), errors below 10⁻¹² per step. The energy is conserved, so " +
+                "its drift shows the accuracy."),
+        };
+        b.AddRange(Chaos("the star's position", "10 % of the triangle's reach (1), so 0.1"));
+        return b;
+    }
+
+    private static IReadOnlyList<MathBlock> Rossler(RosslerSystem sys)
+    {
+        double a = sys.A, bb = sys.B, c = sys.C;
+        double root = Math.Sqrt(c * c - 4 * a * bb);
+        double yIn = (-c + root) / (2 * a), yOut = (-c - root) / (2 * a);
+        var b = new List<MathBlock>
+        {
+            new MathHeading("Rössler's equations"),
+            new MathText(
+                "Otto Rössler (1976) looked for the simplest set of equations with chaos. Lorenz's has two nonlinear " +
+                "terms; his has one, zx:"),
+            new MathFormula("ẋ = −y − z,   ẏ = x + a y,   ż = b + z (x − c)"),
+            new MathText("with the values he used, a = b = 0.2 and c = 5.7. The view is from above, x across and y up."),
+
+            new MathHeading("Where it would rest"),
+            new MathText(
+                "Setting the derivatives to zero gives x = −a y, z = −y and a y² + c y + b = 0, so two equilibria:"),
+            new MathValues(
+            [
+                ("Inner (the spiral's centre)", $"({F(-a * yIn)}, {F(yIn)}, {F(-yIn)})"),
+                ("Outer", $"({F(-a * yOut)}, {F(yOut)}, {F(-yOut)})"),
+            ]),
+            new MathText("Both are unstable, so the path never settles."),
+
+            new MathHeading("Stretch and fold"),
+            new MathText(
+                "While z is small, x and y obey ẋ = −y, ẏ = x + a y: a spiral that grows by e^{a t/2}, which pulls " +
+                "nearby paths apart (stretching). Once x passes c, ż ≈ z (x − c) makes z flare up, and ẋ = −y − z throws " +
+                "the path back towards the middle, laying the outer turns on top of the inner ones (folding). " +
+                "Repeating this forever makes a strange attractor."),
+
+            new MathHeading("Volume shrinks"),
+            new MathText("The flow's divergence, how fast a small blob of states grows in volume, is"),
+            new MathFormula("∂ẋ/∂x + ∂ẏ/∂y + ∂ż/∂z = a + x − c"),
+            new MathText(
+                "It is positive only briefly, while x > c − a. The app measures the long-run average of x on the " +
+                "attractor, so the average divergence, which equals the sum of the Lyapunov exponents, is:"),
+            new MathValues(
+            [
+                ("⟨x⟩ (measured over 10⁵ time units)", F(RosslerSystem.MeanX)),
+                ("a − c + ⟨x⟩", F(sys.VolumeGrowthRate)),
+                ("Sprott (2003): λ₁ + λ₂ + λ₃", "0.0714 + 0 − 5.3943 = −5.3229"),
+            ]),
+
+            new MathHeading("How the app solves it"),
+            new MathText(
+                "Adaptive Runge–Kutta (Dormand & Prince 1980), errors below 10⁻¹² per step, starting at the origin " +
+                "(0, 0, 0). There is no energy to check, so the app shows how fast volume shrinks instead."),
+        };
+        b.AddRange(Chaos("x and y", "10 % of the attractor's reach (11), so 1.1"));
+        return b;
+    }
+
+    private static IReadOnlyList<MathBlock> Duffing(DuffingOscillator sys)
+    {
+        var b = new List<MathBlock>
+        {
+            new MathHeading("A driven, stiffening spring"),
+            new MathText(
+                "A weight on a spring whose force grows as the cube of the stretch, slowed by a little friction k and " +
+                "pushed back and forth by a force of amplitude B and period 2π. Ueda wrote it as:"),
+            new MathFormula("ẍ + k ẋ + x³ = B cos t"),
+            new MathText(
+                "Yoshisuke Ueda simulated this on an analogue computer at Kyoto University. In 1961 he saw the swing " +
+                "wander irregularly instead of settling into a rhythm; his 1979 paper analyses it. The view " +
+                "is the phase plane: position x across, speed ẋ up."),
+
+            new MathHeading("Real numbers"),
+            new MathValues(
+            [
+                ("k (friction)", R(sys.K)),
+                ("B (drive)", R(sys.B)),
+                ("(x₀, ẋ₀)", $"({R(sys.State[0])}, {R(sys.State[1])}), at t = 0"),
+            ]),
+            new MathText(
+                "k = 0.05 and B = 7.5 are the values usually used to show Ueda's attractor. The app checks for itself " +
+                "that they are chaotic: it measures λ ≈ 0.10 per time unit, and the same attractor from every start it " +
+                "tried. On it x stays within ±3.39 and ẋ within ±6.16."),
+
+            new MathHeading("Three dimensions, and friction"),
+            new MathText(
+                "As first-order equations the state is (x, ẋ) plus the phase t of the drive, which the app carries " +
+                "along: three variables, the minimum for chaos in a smooth flow. Friction makes areas in the (x, ẋ) " +
+                "plane shrink at a fixed rate,"),
+            new MathFormula("∂ẋ/∂x + ∂ẍ/∂ẋ = −k"),
+            new MathText(
+                "so the Lyapunov exponents add up to −k = −0.05, and every start is drawn onto the same attractor. " +
+                "Sampled once per drive period, the attractor looks like a folded, layered sheet: Ueda's or the " +
+                "\"Japanese\" attractor."),
+
+            new MathHeading("What is left out"),
+            new MathText(
+                "A real spring also has a linear part (a force proportional to the stretch), and real friction is not " +
+                "exactly proportional to speed. Ueda's form drops the linear part."),
+
+            new MathHeading("How the app solves it"),
+            new MathText("Adaptive Runge–Kutta (Dormand & Prince 1980), errors below 10⁻¹² per step."),
+        };
+        b.AddRange(Chaos("the position and speed", "10 % of the view's reach (6.5), so 0.65"));
+        return b;
+    }
+
+    private static IReadOnlyList<MathBlock> Chua(ChuaCircuit sys)
+    {
+        double k = (sys.M1 - sys.M0) / sys.M1;
+        var b = new List<MathBlock>
+        {
+            new MathHeading("The circuit"),
+            new MathText(
+                "Two capacitors, an inductor (coil), a resistor and one nonlinear resistor, Chua's diode, whose current " +
+                "is a piecewise-linear function of its voltage with a negative slope in the middle. Takashi Matsumoto " +
+                "found its chaotic attractor by computer in 1984. In the dimensionless form of Chua, Komuro & Matsumoto " +
+                "(1986, eq. 1.1–1.2), with x and y the two capacitor voltages and z the coil's current, all scaled:"),
+            new MathFormula("ẋ = α (y − h(x)),   ẏ = x − y + z,   ż = −β y"),
+            new MathFormula("h(x) = m₁x + ½(m₀ − m₁)(|x + 1| − |x − 1|)"),
+            new MathText(
+                "h has slope m₀ for |x| < 1 and m₁ outside. α and β are set by the components (the ratios of the " +
+                "capacitances, the inductance and the resistance)."),
+
+            new MathHeading("Real numbers"),
+            new MathText(
+                "The paper puts the double scroll \"in a neighborhood of {9, 14 2/7, −1/7, 2/7}\" for {α, β, m₀, m₁}. " +
+                "The app uses exactly those:"),
+            new MathValues(
+            [
+                ("α", R(sys.Alpha)),
+                ("β (= 100/7)", R(sys.Beta)),
+                ("m₀ (= −1/7)", R(sys.M0)),
+                ("m₁ (= 2/7)", R(sys.M1)),
+                ("(x₀, y₀, z₀)", $"({R(sys.State[0])}, {R(sys.State[1])}, {R(sys.State[2])})"),
+            ]),
+
+            new MathHeading("Two scrolls"),
+            new MathText(
+                "Besides the origin there are two equilibria, where h(x) = 0 on the outer segments:"),
+            new MathFormula("P± = (±k, 0, ∓k),   k = (m₁ − m₀)/m₁"),
+            new MathValues([("k", F(k))]),
+            new MathText(
+                "Both are unstable spirals: the path winds outwards round one, is thrown across to the other, and the " +
+                "number of turns before each switch is unpredictable. Chua, Komuro & Matsumoto proved it chaotic by " +
+                "showing a Shilnikov homoclinic orbit exists."),
+
+            new MathHeading("Volume"),
+            new MathText("The divergence is −α h′(x) − 1, constant on each segment:"),
+            new MathValues(
+            [
+                ("Inside |x| < 1: −α m₀ − 1", F(-sys.Alpha * sys.M0 - 1) + " (growing)"),
+                ("Outside: −α m₁ − 1", F(-sys.Alpha * sys.M1 - 1) + " (shrinking)"),
+                ("Average on the attractor (measured)", F(ChuaCircuit.MeanDivergence)),
+            ]),
+
+            new MathHeading("What is left out"),
+            new MathText(
+                "A real Chua's diode has five segments; like the paper the app keeps the middle three, because the " +
+                "outer two play no role in the double scroll. Wire resistance and op-amp limits are left out."),
+
+            new MathHeading("How the app solves it"),
+            new MathText(
+                "Adaptive Runge–Kutta (Dormand & Prince 1980), errors below 10⁻¹² per step. The app measures λ ≈ 0.33 " +
+                "per time unit."),
+        };
+        b.AddRange(Chaos("x and y", "10 % of the view's reach (3.3), so 0.33"));
         return b;
     }
 

@@ -42,6 +42,29 @@ public sealed class MathPage : ContentPage
                         Content = new Label { Text = f.Text, FontSize = 15 * k, TextColor = Primary, HorizontalTextAlignment = TextAlignment.Center },
                     });
                     break;
+                case MathLink link:
+                    var linkLabel = new Label
+                    {
+                        FormattedText = new FormattedString
+                        {
+                            Spans =
+                            {
+                                new Span { Text = link.Citation, FontSize = 13 * k, TextColor = Primary },
+                                new Span { Text = "\n" + link.Url, FontSize = 12 * k, TextColor = Accent, TextDecorations = TextDecorations.Underline },
+                            },
+                        },
+                        LineHeight = 1.15, Margin = new Thickness(0, 2, 0, 4),
+                    };
+                    var tap = new TapGestureRecognizer();
+                    tap.Tapped += async (_, _) =>
+                    {
+                        try { await Launcher.Default.OpenAsync(new Uri(link.Url)); }
+                        catch (Exception) { /* no browser available */ }
+                    };
+                    linkLabel.GestureRecognizers.Add(tap);
+                    SemanticProperties.SetHint(linkLabel, "Opens the source in the browser");
+                    content.Add(linkLabel);
+                    break;
                 case MathValues v:
                     var grid = new VerticalStackLayout { Spacing = 4 * k, Margin = new Thickness(0, 2) };
                     foreach (var (name, value) in v.Rows)

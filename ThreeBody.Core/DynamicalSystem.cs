@@ -4,6 +4,9 @@ namespace ThreeBody.Core;
 /// <param name="Radius">Its real radius in world units (drawn at least a few pixels wide).</param>
 public sealed record Landmark(string Name, double X, double Y, double Radius, uint Color, bool Labelled = true);
 
+/// <summary>A fixed curve drawn for reference, such as the wall a star cannot cross, in world coordinates.</summary>
+public sealed record Outline(IReadOnlyList<(double X, double Y)> Points, uint Color, bool Dashed);
+
 /// <summary>
 /// Anything the chaos experiment can run: a state vector y that evolves by dy/dt = f(y).
 /// By default the state starts with the 3D positions of the points that are drawn (point i at State[3i … 3i+2]);
@@ -52,6 +55,9 @@ public abstract class DynamicalSystem(double[] state)
 
     /// <summary>Fixed reference points to draw (Earth and Moon, Lagrange points, Saturn, a pivot).</summary>
     public virtual IReadOnlyList<Landmark> Landmarks => [];
+
+    /// <summary>Fixed curves to draw (the wall a star cannot cross, a triangle of escape routes).</summary>
+    public virtual IReadOnlyList<Outline> Outlines => [];
 
     /// <summary>The point that point <paramref name="i"/> hangs from (a pendulum rod is drawn between them), or null.</summary>
     public virtual (double X, double Y)? Anchor(int i) => null;

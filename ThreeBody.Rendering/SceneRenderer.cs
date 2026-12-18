@@ -78,6 +78,7 @@ public sealed class SceneRenderer : IDisposable
         SKPoint Map(double x, double y) => camera.ToScreen(x, y, width, height, scale);
         SKPoint MapP((double X, double Y) p) => camera.ToScreen(p.X, p.Y, width, height, scale);
 
+        DrawOutlines(canvas, exp.Primary.System, Map, d);
         DrawLandmarks(canvas, exp.Primary.System, Map, scale, width, height, d);
 
         // Shadows first, faint, underneath the main system.
@@ -291,6 +292,27 @@ public sealed class SceneRenderer : IDisposable
     /// Fixed reference points: real-size discs (Earth, the Moon, Saturn), at least a few pixels across, and small
     /// labelled marks for points without size (the Lagrange points).
     /// </summary>
+    /// <summary>Fixed reference curves, such as the wall a star in the galaxy can never cross.</summary>
+    private void DrawOutlines(SKCanvas canvas, DynamicalSystem sys, Func<double, double, SKPoint> map, float d)
+    {
+        var outlines = sys.Outlines;
+        if (outlines.Count == 0) return;
+        foreach (var o in outlines)
+        {
+            if (o.Points.Count < 2) continue;
+            using var path = new SKPath();
+            var p0 = map(o.Points[0].X, o.Points[0].Y);
+            path.MoveTo(p0);
+            for (int i = 1; i < o.Points.Count; i++) { var p = map(o.Points[i].X, o.Points[i].Y); path.LineTo(p); }
+            _stroke.Color = new SKColor((byte)(o.Color >> 16), (byte)(o.Color >> 8), (byte)o.Color, o.Dashed ? (byte)90 : (byte)120);
+            _stroke.StrokeWidth = 1.2f * d;
+            using var dash = o.Dashed ? SKPathEffect.CreateDash([5 * d, 5 * d], 0) : null;
+            _stroke.PathEffect = dash;
+            canvas.DrawPath(path, _stroke);
+            _stroke.PathEffect = null;
+        }
+    }
+
     private void DrawLandmarks(SKCanvas canvas, DynamicalSystem sys, Func<double, double, SKPoint> map, float scale, int width, int height, float d)
     {
         var marks = sys.Landmarks;

@@ -15,9 +15,11 @@ away. They are drawn as faint dots and trails.
   Šuvakov–Dmitrašinović butterflies and moths) the gap grows exponentially, ×e every Lyapunov time, until the
   shadows fly off on their own paths.
 * The **spacecraft** between Earth and the Moon and **Hyperion's tumble** are chaos in the real Solar System; the
-  **double pendulum** is the same physics on a desk.
+  **double pendulum** is the same physics on a desk, and **a star in a galaxy** (Hénon–Heiles) shows regular and
+  chaotic orbits at the same energy.
 * The **Lorenz attractor** is there for comparison: chaos that is not gravity. Its shadows separate just as fast, but
-  they stay on the attractor's two wings (see below).
+  they stay on the attractor's two wings (see below). **Rössler's attractor**, **Chua's circuit** and **Ueda's driven
+  spring** are three more attractors, from chemistry-inspired equations, electronics and mechanics.
 
 The chart (bottom right) plots the shadows' separation on a log scale. Exponential growth is a straight line,
 and its slope matches the dashed line e^{λt}. Prediction counts as **lost** when the gap reaches 10 % of the
@@ -34,7 +36,11 @@ Predictability horizons measured from a 10⁻⁸ start (see `ThreeBody.Tests`):
 | Butterfly I | unstable periodic | t ≈ 181 |
 | Spacecraft, Earth and Moon (Arenstorf orbit) | unstable periodic | 150 days (2 orbits) |
 | Hyperion's tumble | chaotic spin | 570 days (Lyapunov time ≈ 30 days) |
+| Star in a galaxy (Hénon–Heiles, E = 1/8) | chaotic | t ≈ 517 |
 | Double pendulum | chaotic | 24 s |
+| Driven spring (Ueda, comparison) | chaotic, dissipative | t ≈ 254 |
+| Chua's circuit (comparison) | chaotic, dissipative | t ≈ 60 |
+| Rössler attractor (comparison) | chaotic, dissipative | t ≈ 290 |
 | Lorenz attractor (comparison) | chaotic, dissipative | t ≈ 35 |
 | Figure-eight, Sun–Earth–Moon | regular | still predictable |
 
@@ -42,8 +48,8 @@ Predictability horizons measured from a 10⁻⁸ start (see `ThreeBody.Tests`):
 
 Figure-eight (Chenciner–Montgomery), Lagrange triangle (on elliptic orbits; no system moves on circles), Pythagorean problem (Burrau), the Šuvakov–Dmitrašinović orbits
 Butterfly I, Moth I, Yin-yang Ia, Dragonfly and Goggles, the real Sun, Earth and Moon, a spacecraft between Earth and
-the Moon, Hyperion's chaotic spin, random bound triples (Restart gives a new one), and, for comparison, a double
-pendulum and the Lorenz attractor.
+the Moon, Hyperion's chaotic spin, a star in a galaxy, random bound triples (Restart gives a new one), and, for
+comparison, a double pendulum, Ueda's driven spring, Chua's circuit, and the Rössler and Lorenz attractors.
 
 Everything on screen is the real Newtonian solution (in 3D; the view looks down on the orbital plane), not an
 animation, and no value is rounded or invented:
@@ -71,6 +77,15 @@ animation, and no value is rounded or invented:
   chaos for starting spins of about 0.7–2.5 turns per orbit and a Lyapunov time of about 30 days.
 * The **double pendulum** (`DoublePendulum.cs`): 1 kg bobs, 1 m rods, standard gravity 9.80665 m/s², released with
   both arms horizontal, in real time. Tests check the small-swing normal modes, ω² = (g/l)(2 ∓ √2), and energy.
+* The **star in a galaxy** uses Hénon & Heiles' potential (1964), V = ½(x² + y²) + x²y − y³/3, at their energy 1/8,
+  starting on their surface of section in the chaotic region (λ ≈ 0.06; at y = 0.3 the same energy is regular). The
+  curve the star cannot cross is computed from its energy; the dashed triangle joins the three escape saddles (V = 1/6).
+* **Rössler** (1976): a = b = 0.2, c = 5.7. The app measures ⟨x⟩ = 0.177 on the attractor, so the mean divergence
+  a − c + ⟨x⟩ = −5.323 matches the sum of Sprott's Lyapunov exponents (0.0714 + 0 − 5.3943); its own λ is 0.070.
+* **Chua's circuit**: the dimensionless equations and the values {α, β, m₀, m₁} = {9, 14 2/7, −1/7, 2/7} of Chua,
+  Komuro & Matsumoto (1986), read from the paper. λ ≈ 0.33.
+* **Ueda's driven spring**, ẍ + kẋ + x³ = B cos t with k = 0.05, B = 7.5, the values usually used for Ueda's
+  attractor; the app measures λ ≈ 0.10 and phase-space area shrinking at −k.
 * The **Lorenz system** uses Lorenz's own equations, parameters (σ = 10, ρ = 28, β = 8/3) and starting point (0, 1, 0)
   from his 1963 paper (see below).
 * Even the intro's stars move along the integrated figure-eight in true time; only the camera zoom and the fades are
@@ -131,7 +146,8 @@ derive from; `Scenario.CreateBodies()` gives the N-body system and `Scenarios.Gr
 
 ## Math pages and music
 
-The ∑ button opens a page for the current system: Newton's equations, the theory and sources behind that system,
+The ∑ button opens a page for the current system: Newton's equations, the theory and sources behind that system
+(each page ends with its sources as links: DOIs checked against Crossref, `ThreeBody.Core/ScenarioSources.cs`),
 the exact starting values used (round-trip precision), its energy and angular momentum, and for the Sun–Earth–Moon the
 Kepler orbits computed from JPL's data (`ThreeBody.Core/ScenarioMath.cs`).
 
