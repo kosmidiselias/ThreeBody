@@ -13,16 +13,17 @@
                            PaintSurface="OnPaintSurface"
                            Touch="OnCanvasTouch" />
 
-        <!-- Heads-up display -->
+        <!-- Heads-up display. The notch inset sits on a wrapper that fills the row, not on the readings themselves:
+             on iOS, insetting a panel whose height depends on wrapping text never finished laying out, and iOS
+             killed the app at its splash screen. -->
+        <ContentView Grid.Row="0" SafeAreaEdges="Container" InputTransparent="True">
         <VerticalStackLayout x:Name="Hud"
-                             Grid.Row="0"
                              Spacing="2"
                              Padding="16,12,16,0"
                              HorizontalOptions="Start"
                              VerticalOptions="Start"
                              MaximumWidthRequest="440"
-                             InputTransparent="True"
-                             SafeAreaEdges="Container">
+                             InputTransparent="True">
             <Label x:Name="TitleLabel" FontFamily="OpenSansSemibold" FontSize="22" />
             <Label x:Name="BehaviourLabel" FontSize="12" FontFamily="OpenSansSemibold" />
             <Label x:Name="DescriptionLabel" Style="{StaticResource Caption}" Margin="0,2,0,6" LineHeight="1.15" />
@@ -32,6 +33,7 @@
             <Label x:Name="PredictionLabel" FontSize="13" FontFamily="OpenSansSemibold" />
             <Label x:Name="EnergyLabel" Style="{StaticResource Caption}" />
         </VerticalStackLayout>
+        </ContentView>
 
         <!-- Settings panel -->
         <Border x:Name="SettingsPanel"
@@ -88,14 +90,14 @@
         </Border>
 
         <!-- Control bar -->
-        <Grid Grid.Row="1"
+        <Grid x:Name="ControlBar" Grid.Row="1"
               Padding="12,8,12,10"
               ColumnSpacing="8"
               BackgroundColor="#0A0F1C"
               ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
               SafeAreaEdges="Container">
             <Button x:Name="ScenarioButton" Grid.Column="0" Clicked="OnPickScenario"
-                    FontSize="14" LineBreakMode="TailTruncation" HorizontalOptions="Fill" />
+                    FontSize="14" LineBreakMode="TailTruncation" HorizontalOptions="Fill" MinimumWidthRequest="80" />
             <ImageButton x:Name="InfoButton" Grid.Column="1" Source="ic_info.png" Clicked="OnToggleInfo" />
             <ImageButton x:Name="MathButton" Grid.Column="2" Source="ic_math.png" Clicked="OnShowMath" />
             <ImageButton x:Name="SlowerButton" Grid.Column="3" Source="ic_slower.png" Clicked="OnSlower" />

@@ -37,6 +37,7 @@ public partial class MainPage : ContentPage
         DescriptionLabel.IsVisible = DeviceInfo.Idiom != DeviceIdiom.Phone;
         ApplyInfoVisibility();
         if (DeviceInfo.Idiom == DeviceIdiom.Desktop) EnlargeForDesktop();
+        if (DeviceInfo.Idiom == DeviceIdiom.Phone) RemoveSpeedButtons();
         StartExperiment(newSeed: false);
         if (DebugHooks.Get("SKIP") is { } skip && double.TryParse(skip, System.Globalization.CultureInfo.InvariantCulture, out var t))
             _exp.RunUntil(t);
@@ -99,14 +100,37 @@ public partial class MainPage : ContentPage
         base.OnDisappearing();
     }
 
+    private bool? _narrow;
+
     protected override void OnSizeAllocated(double width, double height)
     {
         base.OnSizeAllocated(width, height);
+        if (width <= 0) return;
         // On narrow screens the settings panel spans the width, and speed lives only in Settings
-        // so the scenario name has room.
+        // so the scenario name has room. Change things only when they really change: every change lays the
+        // page out again.
         bool narrow = width < 520;
-        SettingsPanel.WidthRequest = narrow ? width - 24 : 360;
+        double panel = narrow ? width - 24 : 360;
+        if (Math.Abs(SettingsPanel.WidthRequest - panel) > 0.5) SettingsPanel.WidthRequest = panel;
+        if (_narrow == narrow || DeviceInfo.Idiom == DeviceIdiom.Phone) return;
+        _narrow = narrow;
         SlowerButton.IsVisible = FasterButton.IsVisible = !narrow;
+    }
+
+    /// <summary>
+    /// Phones never have room for the speed buttons (speed is in Settings). They are taken out of the bar, not
+    /// just hidden: on iOS a hidden button kept its column's width, which squeezed the system's name to 14 points,
+    /// and shortening a long name (Greek "Λιβελούλα") to fit that froze the app at its first layout.
+    /// </summary>
+    private void RemoveSpeedButtons()
+    {
+        ControlBar.Children.Remove(SlowerButton);
+        ControlBar.Children.Remove(FasterButton);
+        ControlBar.ColumnDefinitions.RemoveAt(5);
+        ControlBar.ColumnDefinitions.RemoveAt(3);
+        Grid.SetColumn(PlayButton, 3);
+        Grid.SetColumn(RestartButton, 4);
+        Grid.SetColumn(SettingsButton, 5);
     }
 
     // ───────────────────────────── simulation ─────────────────────────────
